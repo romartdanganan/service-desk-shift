@@ -26,7 +26,7 @@ export function Home() {
   return (
     <main className="home">
       <div className="home-top">
-        <a href="https://romart-danganan.vercel.app/#projects" className="back">
+        <a href="https://www.romartdanganan.com/#projects" className="back">
           ← Romart’s projects
         </a>
         <DisplayMenu />

@@ -4,7 +4,7 @@
 
 Learn IT support by doing it. You sit down at an IT analyst's computer, the phone rings, and you work out what's wrong with tools that behave like the real ones, with a guide beside you that says what to do next and why.
 
-[![The simulator with an incoming call from Harper Nguyen, over a monitoring screen that shows two systems failing](https://romart-danganan.vercel.app/img/service-desk-call.webp)](https://service-desk-shift.vercel.app/)
+[![The simulator with an incoming call from Harper Nguyen, over a monitoring screen that shows two systems failing](https://www.romartdanganan.com/img/service-desk-call.webp)](https://service-desk-shift.vercel.app/)
 
 ## The simulator
 
