@@ -3,7 +3,7 @@ import type { Row, Ticket, TicketState } from "../types";
 // Sam's tickets: second line, with access to the servers.
 export const SAM_TICKETS: Ticket[] = [
   {
-    id: "INC000007",
+    id: "INC0000007",
     role: "sam",
     reporter: "riley",
     title: "Payroll system down right before the pay run",
@@ -291,7 +291,7 @@ export const SAM_TICKETS: Ticket[] = [
       "The server screens work like Windows Server over Remote Desktop. Password vaults include CyberArk and Azure Key Vault.",
   },
   {
-    id: "INC000001",
+    id: "INC0000001",
     role: "sam",
     reporter: "alex",
     title: "Card payment terminals down store-wide",
@@ -449,7 +449,7 @@ export const SAM_TICKETS: Ticket[] = [
     ],
     closings: [
       {
-        text: "Switch rebooted. Known error, see PRB000001.",
+        text: "Switch rebooted. Known error, see PRB0000001.",
         reply: "Is that good? Can I start taking cards?",
       },
       { text: "All sorted, it won’t happen again.", reply: "That’s what they told us last time." },
@@ -466,7 +466,7 @@ export const SAM_TICKETS: Ticket[] = [
     realTools: "Network monitoring works like Cisco Meraki, PRTG or SolarWinds.",
   },
   {
-    id: "INC000009",
+    id: "INC0000009",
     role: "sam",
     reporter: "quinn",
     title: "Video calls freezing for everyone on our floor",

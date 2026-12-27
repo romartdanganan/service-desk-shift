@@ -1,35 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { DESK_ITEMS } from "./data/desk-items";
 import { FLOORS, LIGHTS } from "./data/lights-on";
-import { PAY, STARTING_BUDGET, budget, earned, notes } from "./desk";
 import { correction, light } from "./lights";
-import { TICKETS } from "./world";
-
-describe("desk budget", () => {
-  it("pays once for each ticket, and more for a clean one", () => {
-    expect(earned({}, {})).toBe(STARTING_BUDGET);
-    expect(earned({ "CALL-01": "solved" }, {})).toBe(STARTING_BUDGET + PAY.solved);
-    expect(earned({ "CALL-01": "clean" }, {})).toBe(STARTING_BUDGET + PAY.clean);
-  });
-
-  it("ignores saved scores for tickets that no longer exist", () => {
-    expect(earned({ GONE: "clean" }, {})).toBe(STARTING_BUDGET);
-  });
-
-  it("pays for lights you turned on yourself, not ones you were shown", () => {
-    expect(earned({}, { "files-1": "own", "files-2": "shown" })).toBe(STARTING_BUDGET + PAY.light);
-  });
-
-  it("can buy everything before every ticket is done", () => {
-    const everything = DESK_ITEMS.reduce((total, item) => total + item.price, 0);
-    expect(earned(Object.fromEntries(TICKETS.map((t) => [t.id, "solved" as const])), {})).toBeGreaterThan(everything);
-    expect(budget({}, { owned: ["mug"], lit: {} })).toBe(STARTING_BUDGET - 10);
-  });
-
-  it("only hangs up notes from clean tickets", () => {
-    expect(notes({ "CALL-01": "clean", "CALL-02": "solved" }).map((note) => note.id)).toEqual(["CALL-01"]);
-  });
-});
 
 describe("lights on", () => {
   it.each(LIGHTS.map((item) => [item.id, item] as const))("%s accepts its own example", (_, item) => {

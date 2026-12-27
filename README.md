@@ -8,13 +8,14 @@ Learn IT support by doing it. You sit down at an IT analyst's computer, the phon
 
 ## The simulator
 
-The home page is a pretend work computer with nine tools:
+The home page is a pretend work computer with ten tools:
 
 | Tool | Works like |
 | --- | --- |
-| Tickets | ServiceNow, Jira Service Management |
+| Tickets | ServiceNow, Jira Service Management: state, assignment group, impact and urgency, work notes, resolution codes |
 | Phone and chat | Teams and a desk phone. Pick a question or type your own |
-| Directory | Active Directory, Microsoft Entra ID |
+| Mail | Outlook, with a shared inbox |
+| Directory | Active Directory, Microsoft Entra ID: unlock, reset, disable, new users, groups |
 | Monitoring | Azure Monitor, Datadog, PRTG |
 | Devices | Microsoft Intune |
 | Cloud admin | Microsoft 365 admin center |
@@ -22,13 +23,13 @@ The home page is a pretend work computer with nine tools:
 | Terminal | Windows, Linux and network switch commands |
 | Knowledge base | The team's how-to articles |
 
-- **18 practice calls** by phone, email and chat, from beginner to advanced. Take any one with the guide, or five in a row without it.
+- **21 practice calls** by phone, email and chat, from beginner to advanced. Take any one with the guide, or five in a row without it.
 - **Five people to be:** Jordan (first line), Sam (second line), Casey (third line), Morgan (the manager), and Alex, who isn't in IT and reports the problems.
 - **You find the answer.** Ask questions, look around, pin what matters as evidence, make the fix, then check with the person before closing.
 - **Never lost.** Each step says why it matters, "Show me how" says exactly where to go, and IT words can be tapped to see what they mean.
 - **Mistakes teach.** Skipping approval or a test is allowed, and comes up in the review at the end.
 
-- **Your desk.** Each ticket you solve pays into a desk budget. Some things you can buy change how you work (a second screen keeps the conversation in view), some are a cat. People you help leave notes on your wall.
+- **The shared inbox.** Twelve emails to judge: genuine or a scam? Check who really sent it and where the link goes. The genuine ones ask for real work, such as unlocking an account or setting up a new starter.
 - **Lights on.** A game for learning commands: follow three faults through a dark building, where each command's output is the clue for the next and every one you work out turns on a window.
 
 **Display** in the top corner of every page has seven themes (including high contrast, and gentler choices than plain white or black), three text sizes, an easier-to-read font and a less-movement setting. Choices are remembered in the browser. Colours live in `app/themes.css`, so a new theme is one block of colours.

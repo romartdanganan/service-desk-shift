@@ -2,13 +2,12 @@
 
 import { useEffect, useRef } from "react";
 import { DisplayMenu } from "@/src/components/display-menu";
-import { answer, callerExplains, currentStep, openTool } from "../engine";
+import { answer, callerExplains, currentStep, openTool, unread } from "../engine";
 import { clock } from "../format";
-import { pauseGame, replyDelay, update, updateLater, useSimulator } from "../store";
+import { pauseGame, update, updateLater, useSimulator } from "../store";
 import type { State } from "../types";
 import { TEAM, TOOLS, getTicket, personById } from "../world";
 import { AlexDesk } from "./alex-desk";
-import { DeskPage } from "./desk";
 import { Guide } from "./guide";
 import { Home } from "./home";
 import { ToolIcon } from "./icons";
@@ -16,17 +15,25 @@ import { LightsOn } from "./lights-on";
 import type { ToolProps } from "./parts";
 import { Directory } from "./tools/directory";
 import { KnowledgeBase } from "./tools/knowledge";
+import { Inbox } from "./tools/mail";
 import { Monitoring } from "./tools/monitoring";
 import { PanelList, RemoteAccess } from "./tools/panels";
 import { Phone } from "./tools/phone";
 import { Terminal } from "./tools/terminal";
 import { Tickets } from "./tools/tickets";
 import "../simulator.css";
-import "../desk.css";
+import "../lights.css";
+import "../work.css";
 
 export function Simulator() {
-  const { game, place } = useSimulator();
-  if (place) return <div className="sim">{place === "desk" ? <DeskPage /> : <LightsOn />}</div>;
+  const { game, playingLights } = useSimulator();
+  if (playingLights) {
+    return (
+      <div className="sim">
+        <LightsOn />
+      </div>
+    );
+  }
   if (!game) {
     return (
       <div className="sim">
@@ -124,6 +131,8 @@ function OpenTool({ state }: ToolProps) {
       return <Tickets state={state} />;
     case "phone":
       return <Phone state={state} />;
+    case "mail":
+      return <Inbox state={state} />;
     case "directory":
       return <Directory state={state} />;
     case "monitoring":
@@ -142,6 +151,7 @@ function OpenTool({ state }: ToolProps) {
 
 function ToolBar({ state }: ToolProps) {
   const bar = useRef<HTMLElement>(null);
+  const waiting = unread(state);
   const step = currentStep(state);
   const suggested = step && !state.shift && state.openHint === `${state.current}:${step.index}` ? step.tool : null;
 
@@ -167,6 +177,9 @@ function ToolBar({ state }: ToolProps) {
         >
           <ToolIcon tool={tool.id} />
           <span>{tool.name}</span>
+          {tool.id === "mail" && waiting > 0 && (
+            <em aria-label={`${waiting} unread`}>{waiting}</em>
+          )}
         </button>
       ))}
     </nav>
@@ -174,7 +187,7 @@ function ToolBar({ state }: ToolProps) {
 }
 
 function pickUp() {
-  if (update((draft: State) => answer(draft))) updateLater("talk", replyDelay(), callerExplains);
+  if (update((draft: State) => answer(draft))) updateLater("talk", 900, callerExplains);
 }
 
 function Incoming({ id }: { id: string }) {
@@ -183,7 +196,7 @@ function Incoming({ id }: { id: string }) {
   const verb = { PHONE: "is calling", EMAIL: "sent an email", CHAT: "sent you a message" }[channel];
   return (
     <div className="incoming" role="alertdialog" aria-labelledby="incoming-name">
-      <ToolIcon tool="phone" />
+      <ToolIcon tool={channel === "EMAIL" ? "mail" : "phone"} />
       <p id="incoming-name">
         <b>{personById(ticket.reporter).name}</b> {verb}
       </p>

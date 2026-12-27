@@ -1,4 +1,7 @@
-import type { Row, Ticket, TicketState } from "../types";
+import type { Row, State, Ticket, TicketState } from "../types";
+
+const replies = (ip: string) => `Reply from ${ip}: bytes=32 time=2ms TTL=126\n`.repeat(4).trimEnd();
+const LOST = "Request timed out.\n".repeat(4).trimEnd();
 
 // The practice calls: short problems by phone, email and chat.
 export const PRACTICE_CALLS: Ticket[] = [
@@ -62,6 +65,23 @@ export const PRACTICE_CALLS: Ticket[] = [
         flag: "tested",
       },
     ],
+    commands: [
+      {
+        example: "ping ROBIN-LT02",
+        description: "Is Robin’s laptop on the network?",
+        matches: /^ping (-\w+ (\d+ )?)*robin-lt02(\.acmeco\.example)?$/,
+        output: (t: TicketState) =>
+          t.flags.fixed
+            ? `Pinging ROBIN-LT02 [10.10.6.21] with 32 bytes of data:\n${replies("10.10.6.21")}`
+            : "Ping request could not find host ROBIN-LT02. Please check the name and try again.",
+        explanation: (t: TicketState) =>
+          t.flags.fixed
+            ? "Four messages out, four replies back. The laptop is on the network."
+            : "Nothing by that name is on the network, which is what Robin told you.",
+        sets: "seen",
+        setsWhen: "fixed",
+      },
+    ],
     remote: [
       {
         name: "Robin’s laptop",
@@ -118,6 +138,13 @@ export const PRACTICE_CALLS: Ticket[] = [
         how: "Tell Robin what to press.",
         tool: "phone",
         doneWhen: "fixed",
+      },
+      {
+        title: "See it from your side",
+        why: "Ping sends a tiny message to another computer. If it answers, it’s on the network.",
+        how: "Open Terminal, type ping ROBIN-LT02 and press Enter.",
+        tool: "terminal",
+        doneWhen: "seen | tested",
       },
       {
         title: "Make sure it works",
@@ -354,6 +381,7 @@ export const PRACTICE_CALLS: Ticket[] = [
     },
     facts: {
       c3net: "The printer dropped off the network at 6:10 am. It still has power.",
+      c3ping: "The printer doesn’t answer a ping, so it isn’t on the network at all.",
       c3cab: "The network cable has come out of the wall.",
     },
     lines: [
@@ -393,6 +421,20 @@ export const PRACTICE_CALLS: Ticket[] = [
           "You restarted Noor’s computer, but the printer was the thing that was offline. Aim at the device that’s broken.",
       },
     ],
+    commands: [
+      {
+        example: "ping printer-3.acmeco.example",
+        description: "Does the printer answer?",
+        matches: /^ping (-\w+ (\d+ )?)*printer-3(\.acmeco\.example)?$/,
+        output: (t: TicketState) =>
+          `Pinging printer-3.acmeco.example [10.10.6.200] with 32 bytes of data:\n${t.flags.fixed ? replies("10.10.6.200") : LOST}`,
+        explanation: (t: TicketState) =>
+          t.flags.fixed
+            ? "It’s answering again."
+            : "It has power, but it can’t hear you. Look at what joins it to the network.",
+        fact: "c3ping",
+      },
+    ],
     systems: [
       {
         id: "prn",
@@ -425,6 +467,13 @@ export const PRACTICE_CALLS: Ticket[] = [
         how: "Open Monitoring and choose Printer, floor 3. Pin what happened.",
         tool: "monitoring",
         doneWhen: "pin:c3net",
+      },
+      {
+        title: "Call out to the printer yourself",
+        why: "Monitoring says it dropped off hours ago. Ping tells you about right now.",
+        how: "Open Terminal and type ping printer-3.acmeco.example. Pin the result.",
+        tool: "terminal",
+        doneWhen: "pin:c3ping | fixed",
       },
       {
         title: "Have Noor check the cable",
@@ -571,7 +620,7 @@ export const PRACTICE_CALLS: Ticket[] = [
       },
       {
         title: "Unlock the account",
-        how: "In Directory, in Bailey’s record, press ‘Unlock account’.",
+        how: "In Directory, in Bailey’s record, press ‘Unlock account’. To check it from the terminal, type net user bailey.tran /domain",
         tool: "directory",
         doneWhen: "fixed",
       },
@@ -684,6 +733,19 @@ export const PRACTICE_CALLS: Ticket[] = [
         log: "Priya Shah approved Finance access for Ariel.",
       },
     ],
+    commands: [
+      {
+        example: "net user ariel.moss /domain",
+        description: "Show Ariel’s account and groups",
+        matches: /^net user ariel\.moss \/domain$/,
+        output: (t: TicketState) =>
+          `User name           ariel.moss\nAccount active      Yes\nPassword            Set 2 days ago\n\nGroup memberships   *All staff${t.flags.fixed ? "\n                    *Finance" : ""}\nThe command completed successfully.`,
+        explanation: (t: TicketState) =>
+          t.flags.fixed ? "Finance is there. The change has saved." : "Finance isn’t in the list yet.",
+        sets: "seen",
+        setsWhen: "fixed",
+      },
+    ],
     accountDetails: {
       ariel: [
         ["Started", "Monday"],
@@ -720,6 +782,13 @@ export const PRACTICE_CALLS: Ticket[] = [
         how: "In Directory, open Ariel, choose Finance under ‘Add to a group’, and add it.",
         tool: "directory",
         doneWhen: "fixed",
+      },
+      {
+        title: "Check that it saved",
+        why: "It’s the same account, asked a different way. Many analysts find this quicker than clicking.",
+        how: "Open Terminal and type net user ariel.moss /domain. Look for Finance in the list.",
+        tool: "terminal",
+        doneWhen: "seen | tested",
       },
       {
         title: "Ask Ariel to try it",
@@ -1165,6 +1234,17 @@ export const PRACTICE_CALLS: Ticket[] = [
           "You asked for a slow fix when someone had two minutes. Get them working first, then investigate.",
       },
     ],
+    commands: [
+      {
+        example: "ping ap-3.acmeco.example",
+        description: "Does the floor 3 Wi-Fi box answer?",
+        matches: /^ping (-\w+ (\d+ )?)*ap-3(\.acmeco\.example)?$/,
+        output: (t: TicketState) =>
+          `Pinging ap-3.acmeco.example [10.10.6.3] with 32 bytes of data:\n${t.flags.fixed ? replies("10.10.6.3") : LOST}`,
+        explanation: (t: TicketState) =>
+          t.flags.fixed ? "It’s back." : "No answer. It’s the box, not Charlie’s laptop. Monitoring says since when.",
+      },
+    ],
     systems: [
       {
         id: "ap3",
@@ -1495,8 +1575,8 @@ export const PRACTICE_CALLS: Ticket[] = [
       },
       {
         title: "Compare Kit with someone it works for",
-        how: "In Directory, open Jamie, then open Kit. Pin the difference in their groups.",
-        tool: "directory",
+        how: "Open Terminal and type net group \"Projects-Share-Edit\" /domain to list who’s in the group. Pin what’s missing. Directory shows the same thing, if you’d rather click.",
+        tool: "terminal",
         doneWhen: "pin:c4no",
       },
       {
@@ -1947,6 +2027,7 @@ export const PRACTICE_CALLS: Ticket[] = [
       },
     },
     facts: {
+      c13full: "The Marketing drive has 1 GB free out of 100.",
       c13old: "40 GB of old campaign videos haven’t been opened for eight months.",
       c13where: "It happens in the Marketing Campaigns folder.",
     },
@@ -1986,6 +2067,20 @@ export const PRACTICE_CALLS: Ticket[] = [
       {
         name: "File server",
         subtitle: "files.acmeco.example",
+        computer: "the file server",
+        prompt: "PS C:\\>",
+        commands: [
+          {
+            example: "Get-PSDrive M",
+            description: "How full is the Marketing drive?",
+            matches: /^get-psdrive( -name)? m:?$/,
+            output: (t: TicketState) =>
+              `Name           Used (GB)     Free (GB) Provider      Root\n----           ---------     --------- --------      ----\nM                  ${t.flags.fixed ? "59.00         41.00" : "99.00          1.00"} FileSystem    M:\\`,
+            explanation: (t: TicketState) =>
+              t.flags.fixed ? "41 GB free. Plenty of room." : "Almost nothing left. Next, find out what’s using it.",
+            fact: "c13full",
+          },
+        ],
         tabs: [
           {
             title: "Marketing drive",
@@ -2033,6 +2128,7 @@ export const PRACTICE_CALLS: Ticket[] = [
               },
             ],
           },
+          { title: "Terminal", terminal: true },
         ],
       },
     ],
@@ -2045,8 +2141,14 @@ export const PRACTICE_CALLS: Ticket[] = [
         doneWhen: "pin:c13where",
       },
       {
+        title: "Check how full the drive is",
+        how: "Open Remote access and connect to the file server. In its Terminal, run Get-PSDrive M and pin the result.",
+        tool: "remote",
+        doneWhen: "pin:c13full | fixed",
+      },
+      {
         title: "See what’s using the space",
-        how: "Open Remote access, connect to the file server, and look at the Marketing drive. Pin what stands out.",
+        how: "Still on the file server, look at the Marketing drive. Pin what stands out.",
         tool: "remote",
         doneWhen: "pin:c13old",
       },
@@ -2286,6 +2388,7 @@ export const PRACTICE_CALLS: Ticket[] = [
     facts: {
       c6all: "Everyone on floor 2 has it, and it began at half past eight.",
       c6tix: "Three other people on floor 2 have already reported it.",
+      c6ping: "2 of 10 messages to floor 2’s switch never came back.",
       c6fw: "Floor 2’s network switch updated itself at 8:30 am, and has been losing data since.",
     },
     lines: [
@@ -2317,6 +2420,24 @@ export const PRACTICE_CALLS: Ticket[] = [
           "You guessed, and left the caller with nowhere to go. If it affects a whole floor, it’s ours to look into.",
       },
     ],
+    commands: [
+      {
+        example: "ping -n 10 floor2-sw1",
+        description: "Send ten messages to floor 2’s switch",
+        matches: /^ping (-n \d+ )?floor2-sw1( -n \d+)?$/,
+        output: (t: TicketState) => {
+          const reply = "Reply from 10.10.2.1: bytes=32 time=3ms TTL=64";
+          const lines = Array.from({ length: 10 }, (_, i) => (!t.flags.fixed && i % 5 === 3 ? "Request timed out." : reply));
+          const lost = t.flags.fixed ? "Lost = 0 (0% loss)" : "Lost = 2 (20% loss)";
+          return `Pinging floor2-sw1 [10.10.2.1] with 32 bytes of data:\n${lines.join("\n")}\n\n    Packets: Sent = 10, Received = ${t.flags.fixed ? 10 : 8}, ${lost}`;
+        },
+        explanation: (t: TicketState) =>
+          t.flags.fixed
+            ? "Nothing lost now."
+            : "Four messages might all get through by luck, so -n 10 sends ten. One in five is going missing.",
+        fact: "c6ping",
+      },
+    ],
     systems: [
       {
         id: "fl2",
@@ -2346,14 +2467,14 @@ export const PRACTICE_CALLS: Ticket[] = [
       {
         name: "Tickets like this one",
         rows: [
-          ["INC000021, 8:34 am", "Floor 2, ‘everything’s slow’", "c6tix"],
-          ["INC000022, 8:36 am", "Floor 2, ‘video frozen’"],
-          ["INC000024, 8:41 am", "Floor 2, ‘can’t load anything’"],
+          ["INC0000021, 8:34 am", "Floor 2, ‘everything’s slow’", "c6tix"],
+          ["INC0000022, 8:36 am", "Floor 2, ‘video frozen’"],
+          ["INC0000024, 8:41 am", "Floor 2, ‘can’t load anything’"],
         ],
       },
     ],
     escalation: {
-      evidence: ["c6all", "c6tix", "c6fw"],
+      evidence: ["c6all", "c6tix", "c6fw", "c6ping"],
       minimum: 2,
       restores: "fl2",
       log: "Sam Patel put the old software back on the switch.",
@@ -2380,6 +2501,13 @@ export const PRACTICE_CALLS: Ticket[] = [
         how: "Open Monitoring and choose Floor 2 network. Pin it.",
         tool: "monitoring",
         doneWhen: "pin:c6fw",
+      },
+      {
+        title: "Measure it yourself",
+        why: "‘It’s slow’ is a feeling. ‘One in five messages is lost’ is evidence second line can act on.",
+        how: "Open Terminal and type ping -n 10 floor2-sw1. Pin the result.",
+        tool: "terminal",
+        doneWhen: "pin:c6ping | fixed",
       },
       {
         title: "Pass it to second line",
@@ -2570,7 +2698,7 @@ export const PRACTICE_CALLS: Ticket[] = [
       {
         title: "Read the laptop’s diary",
         why: "The laptop wrote down why it shut off. Nobody has looked yet.",
-        how: "Open Remote access, connect to Skyler’s laptop, and open the Event log. Pin the reason.",
+        how: "Open Remote access and connect to Skyler’s laptop. In its Terminal, run Get-WinEvent -LogName System -MaxEvents 3 and pin the reason. The Event log tab has the same entries.",
         tool: "remote",
         doneWhen: "pin:c8ev",
       },
@@ -2912,5 +3040,446 @@ export const PRACTICE_CALLS: Ticket[] = [
       "Urgent, small, and ‘just this once’ is how scams sound. Treat everyone the same way, and you never have to guess.",
     realTools: "In Entra ID the one-time code is called a Temporary Access Pass.",
     writingPrompt: "They’re in a hurry. Write one friendly message that says no, and yes.",
+  },
+  {
+    id: "CALL-19",
+    role: "calls",
+    channel: "EMAIL",
+    level: "BEGINNER",
+    reporter: "sunny",
+    title: "Account for a new starter",
+    about: "the new starter",
+    priority: 4,
+    impact: 0,
+    urgency: 1,
+    openedAt: 540,
+    words:
+      "Hi IT, Indy Marsh joins my team on Monday as a junior designer. Could you set up an account, please? Thanks, Sunny",
+    opening:
+      "Hi IT, Indy Marsh joins my team on Monday as a junior designer. Could you set up an account, please? Thanks, Sunny",
+    people: {
+      sunny: {
+        name: "Sunny Kapoor",
+        job: "Creative director",
+        department: "Creative",
+        staffNumber: "24410",
+        email: "sunny.kapoor@mail.example",
+        password: "Changed 3 weeks ago",
+        groups: ["All staff", "Creative"],
+      },
+    },
+    facts: {
+      c19need: "Indy only needs the Creative folder.",
+    },
+    lines: [
+      {
+        text: "What will Indy need to open?",
+        matches: /need|open|access|folder|which|what/i,
+        answer: "Only the Creative folder. We’ll ask for more if it comes up.",
+        fact: "c19need",
+      },
+      {
+        text: "How do they spell their name?",
+        matches: /spell|name|write/i,
+        answer: "I-N-D-Y, then M-A-R-S-H. Thanks for checking, people often add an E.",
+      },
+      {
+        text: "Indy’s account is ready. Can you see them in the staff list?",
+        matches: /ready|see|list|check|now/i,
+        answer: "Yes, there they are, and in the Creative folder too. That was fast.",
+        after: "fixed",
+        flag: "tested",
+      },
+      {
+        text: "I’ll give Indy the same access as you.",
+        matches: /same (access )?as|copy/i,
+        answer: "Everything I can open? Even the contracts? I’d rather not.",
+        lesson:
+          "You offered to copy a manager’s access. Copying gives people far more than they need. Ask what they need instead.",
+      },
+    ],
+    directory: [
+      {
+        person: "indy.marsh",
+        does: ["create"],
+        flag: "made",
+        done: (state: State) => Boolean(state.created["indy.marsh"]),
+        log: "Made an account for Indy Marsh.",
+      },
+      {
+        person: "indy.marsh",
+        does: ["group"],
+        groups: ["Creative"],
+        flag: "grouped",
+        done: (state: State) => Boolean(state.groups["indy.marsh"]?.includes("Creative")),
+        log: "Added Indy Marsh to Creative.",
+      },
+    ],
+    fixedWhen: "made & grouped",
+    steps: [
+      { title: "Open the email", how: "Press Open.", tool: "phone", doneWhen: "met" },
+      {
+        title: "Ask what they’ll need",
+        why: "Give people what their job needs and no more. It’s called least privilege.",
+        how: "In Phone and chat, ask Sunny what Indy needs to open. Pin the answer.",
+        tool: "phone",
+        doneWhen: "pin:c19need",
+      },
+      {
+        title: "Make the account",
+        how: "Open Directory and press ‘New user’. Type Indy Marsh, choose Creative, and leave ‘must change password’ ticked.",
+        tool: "directory",
+        doneWhen: "made",
+      },
+      {
+        title: "Give Indy the right group",
+        how: "On Indy’s page, open ‘Add to a group’, choose Creative, and add it.",
+        tool: "directory",
+        doneWhen: "grouped",
+      },
+      {
+        title: "Tell Sunny it’s ready",
+        how: "In Phone and chat.",
+        tool: "phone",
+        doneWhen: "tested",
+      },
+      {
+        title: "Close the ticket",
+        how: "In Tickets, press Resolve and choose what to tell Sunny.",
+        tool: "tickets",
+        doneWhen: "done",
+      },
+    ],
+    closings: [
+      {
+        text: "Hi Sunny, Indy’s account is ready for Monday, with the Creative folder. I’ll give Indy a temporary password in person, and they’ll choose their own when they first sign in.",
+        reply: "Wonderful. One less thing to worry about on Monday!",
+        best: true,
+      },
+      { text: "Hi, the AD object is provisioned in the Creative OU.", reply: "Is that a yes?" },
+      {
+        text: "Hi Sunny, all done. Indy’s password is Welcome1, please pass it on.",
+        reply: "Should you be emailing me that?",
+      },
+    ],
+    cause: "A new starter needed an account before their first day.",
+    advice: "Ask what they need, not who they’re like. Copying someone’s access copies years of leftovers with it.",
+    realTools: "In Active Directory Users and Computers it’s New, then User, with the same tick box about the password.",
+    writingPrompt: "Write to Sunny: say what’s ready, and how Indy gets their password.",
+  },
+  {
+    id: "CALL-20",
+    role: "calls",
+    channel: "PHONE",
+    level: "INTERMEDIATE",
+    reporter: "ash",
+    title: "Someone left today and still has access",
+    about: "switching the account off",
+    priority: 2,
+    impact: 1,
+    urgency: 2,
+    openedAt: 540,
+    words: "One of my team, Vic Harmon, left this morning, and not happily. Can you close the account right now?",
+    opening: "One of my team, Vic Harmon, left this morning, and not happily. Can you close the account right now?",
+    people: {
+      ash: {
+        name: "Ash Dalton",
+        job: "Logistics manager",
+        department: "Operations",
+        staffNumber: "23356",
+        email: "ash.dalton@mail.example",
+        password: "Changed 2 weeks ago",
+        groups: ["All staff", "Operations"],
+      },
+      vic: {
+        name: "Vic Harmon",
+        job: "Logistics planner",
+        department: "Operations",
+        staffNumber: "29483",
+        email: "vic.harmon@mail.example",
+        password: "Changed 7 weeks ago",
+        groups: ["All staff", "Operations"],
+      },
+    },
+    facts: {
+      c20mgr: "Directory says Vic’s manager is Ash Dalton.",
+      c20files: "Ash still needs the delivery schedules in Vic’s files.",
+    },
+    lines: [
+      {
+        text: "What’s your staff number, please?",
+        matches: /staff|number|verify|identity|who/i,
+        answer: "It’s 23356.",
+      },
+      {
+        text: "Do you need anything from Vic’s files?",
+        matches: /files|need|keep|anything/i,
+        answer: "Yes! All the delivery schedules are in there. Please don’t lose those.",
+        fact: "c20files",
+      },
+      {
+        text: "Vic’s account is off. Is everything you need still there?",
+        matches: /off|there|check|now|still/i,
+        answer: "I can see the schedules, and Vic’s been signed out. That’s a weight off.",
+        after: "fixed",
+        flag: "tested",
+      },
+      {
+        text: "I’ll do it at the end of the week.",
+        matches: /end of|later|week|tomorrow/i,
+        answer: "The end of the week? Vic could walk off with every customer address by then.",
+        lesson:
+          "You left someone with access after they’d gone. Leavers are switched off the same day, the same hour if it ended badly.",
+      },
+    ],
+    accountDetails: { vic: [["Manager", "Ash Dalton", "c20mgr"]] },
+    directory: [
+      {
+        person: "vic",
+        does: ["disable"],
+        flag: "fixed",
+        done: (state: State) => state.accounts.vic?.disabled === true,
+        log: "Disabled Vic Harmon’s account.",
+      },
+    ],
+    steps: [
+      { title: "Answer the phone", how: "Press Answer.", tool: "phone", doneWhen: "met" },
+      {
+        title: "Check it’s really Ash",
+        why: "Closing a colleague’s account would be a nasty trick. Make sure it’s who they say.",
+        how: "Ask for Ash’s staff number, then check it in Directory.",
+        tool: "directory",
+        doneWhen: "verified",
+      },
+      {
+        title: "Can Ash ask for this?",
+        why: "Only a person’s manager or HR can ask for their account to be closed.",
+        how: "In Directory, open Vic Harmon and pin who the manager is.",
+        tool: "directory",
+        doneWhen: "pin:c20mgr",
+      },
+      {
+        title: "Switch it off",
+        why: "Disabling stops Vic signing in straight away, and keeps every file. Deleting would lose them.",
+        how: "On Vic’s page, press ‘Disable account’.",
+        tool: "directory",
+        doneWhen: "fixed",
+      },
+      {
+        title: "Prove it’s off",
+        how: "Open Terminal and type net user vic.harmon /domain. Account active should say No.",
+        tool: "terminal",
+        doneWhen: "seen | tested",
+      },
+      {
+        title: "Check with Ash",
+        how: "In Phone and chat. Ask if they can still see the files they need.",
+        tool: "phone",
+        doneWhen: "tested",
+      },
+      {
+        title: "Close the ticket",
+        how: "In Tickets, press Resolve and choose what to tell Ash.",
+        tool: "tickets",
+        doneWhen: "done",
+      },
+    ],
+    commands: [
+      {
+        example: "net user vic.harmon /domain",
+        description: "Is Vic’s account switched off?",
+        matches: /^net user vic\.harmon \/domain$/,
+        output: (t: TicketState) =>
+          `User name           vic.harmon\nAccount active      ${t.flags.fixed ? "No" : "Yes"}\nPassword            Changed 7 weeks ago\n\nGroup memberships   *All staff\n                    *Operations\nThe command completed successfully.`,
+        explanation: (t: TicketState) =>
+          t.flags.fixed ? "‘No’ means nobody can sign in as Vic." : "Still active. Vic could sign in right now.",
+        sets: "seen",
+        setsWhen: "fixed",
+      },
+    ],
+    closings: [
+      {
+        text: "Vic’s account is switched off, so nobody can sign in with it. All the files are still there, and you can open the delivery schedules. We’ll keep them until you tell us you’ve moved what you need.",
+        reply: "Exactly what I needed. Thank you for being quick.",
+        best: true,
+      },
+      { text: "Account disabled. Object retained pending offboarding.", reply: "Pending what?" },
+      { text: "Done. HR should have told us sooner.", reply: "It only happened an hour ago." },
+    ],
+    cause: "Someone had left, and their account was still switched on.",
+    advice: "Disable first, tidy up later. You can always switch an account back on, but you can’t undelete one easily.",
+    realTools: "It’s ‘Disable Account’ in Active Directory, and ‘Block sign-in’ in the Microsoft 365 admin center.",
+    writingPrompt: "Tell Ash what you’ve done and what happens to the files, in three short sentences.",
+  },
+  {
+    id: "CALL-21",
+    role: "calls",
+    channel: "PHONE",
+    level: "INTERMEDIATE",
+    reporter: "remy",
+    title: "The team drive has disappeared",
+    about: "my T drive",
+    priority: 3,
+    impact: 0,
+    urgency: 2,
+    openedAt: 540,
+    words: "My T drive has gone. It was there last night, and now there’s just my C drive. All our contracts are on it!",
+    opening: "My T drive has gone. It was there last night, and now there’s just my C drive. All our contracts are on it!",
+    people: {
+      remy: {
+        name: "Remy Cruz",
+        job: "Contracts adviser",
+        department: "Legal",
+        staffNumber: "37092",
+        email: "remy.cruz@mail.example",
+        password: "Changed yesterday",
+        groups: ["All staff", "Legal", "Team-Share-Edit"],
+      },
+    },
+    facts: {
+      c21pw: "Remy changed their password yesterday, just before going home.",
+      c21up: "The file server answers, so the files are safe.",
+      c21use: "Remy’s laptop has no network drives connected.",
+    },
+    lines: [
+      {
+        text: "Did anything change yesterday?",
+        matches: /change|yesterday|different|new|password/i,
+        answer: "I had to change my password before I went home. Could that be it?",
+        fact: "c21pw",
+      },
+      {
+        text: "Can your team still see it?",
+        matches: /team|else|other|anyone/i,
+        answer: "Yes, it’s only mine that’s missing.",
+      },
+      {
+        text: "Can I connect to your laptop and put it back?",
+        matches: /connect|remote|can i/i,
+        answer: "Please do.",
+      },
+      {
+        text: "Can you see the T drive now?",
+        matches: /see|now|back|there|try/i,
+        answer: "It’s back! And so are the contracts. Phew.",
+        after: "fixed",
+        flag: "tested",
+      },
+      {
+        text: "The files might be gone.",
+        matches: /gone|lost|deleted/i,
+        answer: "Gone? There are ten years of contracts on there!",
+        lesson: "You frightened someone before you’d looked. A missing drive letter says nothing about the files.",
+      },
+    ],
+    remote: [
+      {
+        name: "Remy’s laptop",
+        subtitle: "REMY-LT03",
+        computer: "Remy’s laptop",
+        prompt: "C:\\Users\\remy>",
+        commands: [
+          {
+            example: "net use",
+            description: "Which network drives are connected?",
+            matches: /^net use$/,
+            output: (t: TicketState) =>
+              t.flags.fixed
+                ? "Status       Local     Remote                    Network\n-----------------------------------------------------------\nOK           T:        \\\\files\\Team              Microsoft Windows Network\nThe command completed successfully."
+                : "New connections will be remembered.\n\nThere are no entries in the list.",
+            explanation: (t: TicketState) =>
+              t.flags.fixed ? "T: is connected." : "Nothing is connected. The drive letter is only a shortcut, and it’s gone.",
+            fact: "c21use",
+          },
+          {
+            example: "ping files.acmeco.example",
+            description: "Can this laptop reach the file server?",
+            matches: /^ping (-\w+ (\d+ )?)*files(\.acmeco\.example)?$/,
+            output: `Pinging files.acmeco.example [10.10.4.12] with 32 bytes of data:\n${replies("10.10.4.12")}`,
+            explanation: "The server is there and answering. It’s only the shortcut that’s missing.",
+            fact: "c21up",
+          },
+          {
+            example: "net use T: \\\\files\\Team /persistent:yes",
+            description: "Connect the team folder as drive T, and keep it",
+            matches: /^net use t: \\\\files(\.acmeco\.example)?\\team( \/persistent:yes)?$/,
+            output: "The command completed successfully.",
+            action: {
+              label: "Connect the drive",
+              requires: [
+                { condition: "pin:c21use", message: "See what’s connected first. Run net use on its own, and pin it." },
+                { condition: "pin:c21up", message: "Check the laptop can reach the server first. Ping it, and pin the answer." },
+              ],
+              flag: "fixed",
+              reply: "Drive T is back. ‘Persistent’ means it comes back after a restart too.",
+              log: "Reconnected drive T to the team folder.",
+            },
+          },
+        ],
+        tabs: [
+          {
+            title: "This PC",
+            rows: (t: TicketState): Row[] => [
+              ["C:", "Windows, 180 GB free"],
+              ["T:", t.flags.fixed ? "Team, on the file server" : "Missing"],
+            ],
+          },
+          { title: "Terminal", terminal: true },
+        ],
+      },
+    ],
+    steps: [
+      { title: "Answer the phone", how: "Press Answer.", tool: "phone", doneWhen: "met" },
+      {
+        title: "What changed?",
+        how: "Ask Remy if anything changed yesterday. Pin the answer.",
+        tool: "phone",
+        doneWhen: "pin:c21pw",
+      },
+      {
+        title: "See which drives are connected",
+        why: "A drive letter like T: is a shortcut to a folder on a server. The shortcut can vanish while the files are fine.",
+        how: "Open Remote access, connect to Remy’s laptop and open its Terminal. Type net use, and pin the result.",
+        tool: "remote",
+        doneWhen: "pin:c21use",
+      },
+      {
+        title: "Make sure the server is there",
+        how: "In the same terminal, type ping files.acmeco.example. Pin the result.",
+        tool: "remote",
+        doneWhen: "pin:c21up",
+      },
+      {
+        title: "Put the drive back",
+        how: "Type net use T: \\\\files\\Team /persistent:yes",
+        tool: "remote",
+        doneWhen: "fixed",
+      },
+      {
+        title: "Ask Remy to look",
+        how: "In Phone and chat.",
+        tool: "phone",
+        doneWhen: "tested",
+      },
+      {
+        title: "Close the ticket",
+        how: "In Tickets, press Resolve and choose what to tell Remy.",
+        tool: "tickets",
+        doneWhen: "done",
+      },
+    ],
+    closings: [
+      { text: "The SMB mapping had dropped, so I re-mapped it.", reply: "Right. And the contracts?" },
+      {
+        text: "Your files were safe the whole time. The T drive is a shortcut to our server, and it dropped off after you changed your password. It’s back, and it’ll stay after a restart.",
+        reply: "So nothing was lost? You’ve made my day.",
+        best: true,
+      },
+      { text: "You should have told us you changed your password.", reply: "It told me to change it…" },
+    ],
+    cause: "The laptop was still using the old password for the drive, so the connection dropped.",
+    advice: "Say early on that the files are safe, once you know they are. It’s what the person is really worried about.",
+    realTools: "It’s the same command on any Windows PC. In File Explorer it’s called ‘Map network drive’.",
+    writingPrompt: "Tell Remy the files were never in danger, then what happened.",
   },
 ];

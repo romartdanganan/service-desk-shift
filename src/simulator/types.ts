@@ -8,6 +8,7 @@ export type Role = "jordan" | "sam" | "casey" | "morgan" | "calls";
 export type Tool =
   | "tickets"
   | "phone"
+  | "mail"
   | "directory"
   | "monitoring"
   | "devices"
@@ -112,6 +113,25 @@ export type Person = {
   password: string;
   groups: string[];
   service?: boolean;
+  manager?: string;
+  /** Locked out from the start, after too many wrong passwords. */
+  locked?: boolean;
+};
+
+/** What's been done to an account since. */
+export type AccountState = { locked?: boolean; disabled?: boolean; reset?: boolean };
+
+export type DirectoryJob = "unlock" | "reset" | "disable" | "create" | "group";
+
+/** Work in Directory that someone asked for, on a ticket or by email. */
+export type DirectoryTask = {
+  person: string;
+  does: DirectoryJob[];
+  /** The only groups that were asked about. */
+  groups?: string[];
+  flag: string;
+  done: (state: State) => boolean;
+  log?: string;
 };
 
 export type Group = { description: string; owner: string; recentChange?: string; fact?: string };
@@ -203,6 +223,7 @@ export type Ticket = {
     reply: string;
   };
   escalation?: { evidence: string[]; minimum: number; restores: string; log: string; reply: string };
+  directory?: DirectoryTask[];
   /** When the fix takes several parts. Otherwise the `fixed` flag is set directly. */
   fixedWhen?: Condition;
   fixRestores?: string;
@@ -224,7 +245,7 @@ export type TicketState = {
   /** Chosen option per form field. */
   values: Record<string, number>;
   lessons: string[];
-  log: { at: number; text: string }[];
+  log: { at: number; text: string; kind?: "work" | "comment" }[];
   reply?: string;
   helped?: boolean;
   hintedStep?: number;
@@ -246,6 +267,9 @@ export type AlexState = {
   actual?: number;
 };
 
+/** `doing` is genuine, with the work still to do. */
+export type MailState = Record<string, "read" | "doing" | "right" | "wrong">;
+
 export type State = {
   role: Role | "alex";
   /** Minutes after midnight on the made-up day. */
@@ -258,6 +282,11 @@ export type State = {
   tickets: Record<string, TicketState>;
   groups: Record<string, string[]>;
   addedGroups: string[];
+  accounts: Record<string, AccountState>;
+  created: Record<string, Person>;
+  mail: MailState;
+  /** The open email. `null` is the ticket's own, when it came by email. */
+  message: string | null;
   chats: Record<string, Message[]>;
   restored: Record<string, number>;
   contact: string | null;

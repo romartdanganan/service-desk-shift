@@ -4,8 +4,8 @@ import { useState } from "react";
 import { holds } from "../../conditions";
 import { PRACTICE_CALLS } from "../../data/practice-calls";
 import {
+  addNote,
   escalate,
-  newState,
   nextCall,
   nextTicket,
   openTicket,
@@ -16,13 +16,14 @@ import {
   startCall,
   startShift,
   take,
+  talkTool,
   wasClean,
 } from "../../engine";
-import { budget } from "../../desk";
+import { CATEGORIES, FILING, RESOLUTION_CODES } from "../../data/filing";
 import { clock, duration } from "../../format";
-import { go, recordScore, setGame, update, updateLater, useSimulator } from "../../store";
-import type { Channel, Level, Role, State } from "../../types";
-import { FACTS, PRIORITY, TEAM, currentTicket, firstName, fixBy, getTicket, personById, ticketsFor } from "../../world";
+import { begin, recordScore, setGame, update, updateLater, useSimulator } from "../../store";
+import type { Channel, Level, Role, State, Ticket } from "../../types";
+import { FACTS, PRIORITY, TEAM, currentTicket, firstName, fixBy, getTicket, numberOf, personById, priorityFor, ticketsFor } from "../../world";
 import { Explain } from "../explain";
 import { Rows, Settings, type ToolProps } from "../parts";
 import { ReplyPractice } from "../reply-practice";
@@ -56,8 +57,8 @@ function Queue({ state, role }: { state: State; role: Role }) {
           <thead>
             <tr>
               <th>Number</th>
-              <th>What’s wrong</th>
-              <th>From</th>
+              <th>Short description</th>
+              <th>Caller</th>
               <th>Priority</th>
               <th>State</th>
               <th>Time left</th>
@@ -78,7 +79,7 @@ function Queue({ state, role }: { state: State; role: Role }) {
                 </td>
                 <td>{personById(ticket.reporter).name}</td>
                 <td>
-                  {ticket.priority} {PRIORITY[ticket.priority]}
+                  {ticket.priority} - {PRIORITY[ticket.priority]}
                 </td>
                 <td>{STATUS[state.tickets[ticket.id].status]}</td>
                 <td>{isDone(ticket.id) ? "" : duration(fixBy(ticket) - state.now)}</td>
@@ -115,7 +116,7 @@ function ShiftDone({ state, role }: { state: State; role: Role }) {
         {all.length} people helped, {clean === all.length ? "all" : clean || "none"} without a slip.
       </p>
       <div className="bar">
-        <button type="button" className="btn" onClick={() => setGame(newState(next))}>
+        <button type="button" className="btn" onClick={() => begin(next)}>
           {label}
         </button>
         <button type="button" className="btn quiet" onClick={() => setGame(null)}>
@@ -145,7 +146,7 @@ const beginCall = (id: string) =>
     startCall(draft, id);
   });
 
-const leaveCall = () => setGame(newState("calls"));
+const leaveCall = () => begin("calls");
 
 function CallList() {
   const { scores } = useSimulator();
@@ -236,70 +237,100 @@ function TicketRecord({ state }: ToolProps) {
       draft.notice = null;
     });
 
+  const reporter = personById(ticket.reporter);
   return (
-    <div className="pad">
+    <div className="pad record">
       <button type="button" className="link" onClick={isCall ? leaveCall : () => update(showList)}>
         {!isCall ? "All tickets" : state.shift ? "Stop and see all calls" : "All practice calls"}
       </button>
-      <h2>
-        <Explain>{ticket.title}</Explain>
-      </h2>
-
-      <p className="soft">
-        {[
-          STATUS[progress.status],
-          `${PRIORITY[ticket.priority]} priority`,
-          `${personById(ticket.reporter).name}, ${personById(ticket.reporter).department}`,
-        ].join(" · ")}
-      </p>
-      {!done && (
-        <blockquote>
-          <Explain>{ticket.words}</Explain>
-        </blockquote>
-      )}
-
-      {progress.status === "new" && (
+      <div className="record-head">
+        <h2>
+          <small>Incident {numberOf(ticket)}</small>
+          <Explain>{ticket.title}</Explain>
+        </h2>
         <div className="bar">
-          <button
-            type="button"
-            className="btn"
-            onClick={() =>
-              update((draft) => {
-                take(draft);
-                draft.tool = "phone";
-                draft.notice = null;
-              })
-            }
-          >
-            Assign to me
-          </button>
-        </div>
-      )}
-      {progress.status === "open" && (
-        <div className="bar">
-          <button
-            type="button"
-            className="btn quiet"
-            aria-expanded={state.form === "resolve"}
-            onClick={toggle("resolve")}
-          >
-            Resolve
-          </button>
-          {canEscalate && (
+          {progress.status === "new" && (
             <button
               type="button"
-              className="btn quiet"
-              aria-expanded={state.form === "escalate"}
-              onClick={toggle("escalate")}
+              className="btn"
+              onClick={() =>
+                update((draft) => {
+                  take(draft);
+                  draft.tool = talkTool(ticket);
+                  draft.notice = null;
+                })
+              }
             >
-              Escalate
+              Assign to me
             </button>
           )}
+          {progress.status === "open" && (
+            <>
+              {canEscalate && (
+                <button
+                  type="button"
+                  className="btn quiet"
+                  aria-expanded={state.form === "escalate"}
+                  onClick={toggle("escalate")}
+                >
+                  Escalate
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn quiet"
+                aria-expanded={state.form === "resolve"}
+                onClick={toggle("resolve")}
+              >
+                Resolve
+              </button>
+            </>
+          )}
         </div>
-      )}
+      </div>
+
+      <ol className="states" aria-label="State">
+        {Object.entries(STATUS).map(([status, name]) => (
+          <li key={status} aria-current={status === progress.status ? "step" : undefined}>
+            {name}
+          </li>
+        ))}
+      </ol>
+
       {!done && state.form === "resolve" && <ResolveForm state={state} />}
       {!done && state.form === "escalate" && <EscalateForm state={state} />}
       {done && <Review state={state} />}
+
+      <dl className="fields">
+        <Fact label="Caller">{reporter.name}</Fact>
+        <Fact label="State">{STATUS[progress.status]}</Fact>
+        <Fact label="Department">{reporter.department}</Fact>
+        <Fact label="Channel">{ticket.channel ? CHANNELS[ticket.channel] : ticket.rings ? "Phone call" : "Self-service"}</Fact>
+        <Fact label="Impact">
+          {3 - ticket.impact} - {LEVEL_NAMES[ticket.impact]}, {["one person", "a team", "many people"][ticket.impact]}
+        </Fact>
+        <Fact label="Assignment group">{groupFor(state)}</Fact>
+        <Fact label="Urgency">
+          {3 - ticket.urgency} - {LEVEL_NAMES[ticket.urgency]},{" "}
+          {["can wait", "needed today", "needed now"][ticket.urgency]}
+        </Fact>
+        <Fact label="Assigned to">
+          {progress.status === "new" ? "Nobody yet" : isCall ? "You" : TEAM[state.role as Role].name}
+        </Fact>
+        <Fact label="Priority">
+          {ticket.priority} - {PRIORITY[ticket.priority]}
+        </Fact>
+        <Fact label="Opened">{clock(ticket.openedAt)}</Fact>
+      </dl>
+      <details className="more matrix">
+        <summary>How priority is worked out</summary>
+        <PriorityTable ticket={ticket} />
+      </details>
+
+      <h3>Description</h3>
+      <p>
+        <Explain>{ticket.words}</Explain>
+      </p>
 
       {!done &&
         ticket.panels
@@ -313,43 +344,120 @@ function TicketRecord({ state }: ToolProps) {
             </section>
           ))}
 
-      <details className="more">
-        <summary>Ticket details</summary>
-        <dl className="facts">
-          <Fact label="Number">{ticket.id}</Fact>
-          <Fact label="State">{STATUS[progress.status]}</Fact>
-          <Fact label="Reported by">
-            {personById(ticket.reporter).name}, {personById(ticket.reporter).department}
-          </Fact>
-          <Fact label="Assigned to">
-            {progress.status === "new" ? "Nobody yet" : isCall ? "You" : TEAM[state.role as Role].name}
-          </Fact>
-          <Fact label="Impact">
-            {LEVEL_NAMES[ticket.impact]}: {["one person", "a team", "many people"][ticket.impact]}
-          </Fact>
-          <Fact label="Urgency">
-            {LEVEL_NAMES[ticket.urgency]}: {["can wait", "needed today", "needed now"][ticket.urgency]}
-          </Fact>
-          <Fact label="Priority">
-            {ticket.priority} {PRIORITY[ticket.priority]}, from impact and urgency
-          </Fact>
-          {!isCall && <Fact label="Fix by">{clock(fixBy(ticket))}</Fact>}
-        </dl>
-        {progress.log.length > 0 && (
-          <>
-            <h3>Activity</h3>
-            <ul className="events">
-              {progress.log.toReversed().map((entry, index) => (
-                <li key={index}>
-                  <small>{clock(entry.at)}</small>
-                  <p>{entry.text}</p>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-      </details>
+      <Notes state={state} />
     </div>
+  );
+}
+
+const groupFor = (state: State) =>
+  ({
+    calls: "Service desk",
+    jordan: "Service desk",
+    sam: "Second line support",
+    casey: "Third line engineering",
+    morgan: "Service desk management",
+    alex: "",
+  })[state.role];
+
+/** The grid behind every priority: how many people, against how soon. */
+function PriorityTable({ ticket }: { ticket: Ticket }) {
+  const levels = [2, 1, 0];
+  return (
+    <>
+      <p className="soft">Impact is how many people it affects. Urgency is how soon it’s needed.</p>
+      <table>
+        <thead>
+          <tr>
+            <th>Impact</th>
+            {levels.map((urgency) => (
+              <th key={urgency}>{LEVEL_NAMES[urgency]} urgency</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {levels.map((impact) => (
+            <tr key={impact}>
+              <th>{LEVEL_NAMES[impact]}</th>
+              {levels.map((urgency) => {
+                const priority = priorityFor(impact, urgency);
+                const here = impact === ticket.impact && urgency === ticket.urgency;
+                return (
+                  <td key={urgency} aria-current={here || undefined}>
+                    {priority} - {PRIORITY[priority]}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
+  );
+}
+
+const KINDS = { work: "Work note", comment: "Additional comment" };
+
+/** The activity list, and the two ways to add to it. */
+function Notes({ state }: ToolProps) {
+  const ticket = currentTicket(state)!;
+  const progress = progressOf(state)!;
+  const [kind, setKind] = useState<"work" | "comment">("work");
+  const [text, setText] = useState("");
+  const name = firstName(ticket.reporter);
+  return (
+    <section className="notes">
+      <h3>Notes</h3>
+      {progress.status === "open" && (
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            update((draft) => addNote(draft, text, kind));
+            setText("");
+          }}
+        >
+          <div className="note-kinds" role="group" aria-label="Who will see it">
+            {(["work", "comment"] as const).map((option) => (
+              <button key={option} type="button" aria-pressed={kind === option} onClick={() => setKind(option)}>
+                {KINDS[option]}s
+              </button>
+            ))}
+          </div>
+          <label htmlFor="note">
+            {kind === "work" ? `Only IT sees these. ${name} doesn’t.` : `${name} gets these by email, so use plain words.`}
+          </label>
+          <textarea id="note" rows={3} value={text} onChange={(event) => setText(event.target.value)} />
+          <div className="bar">
+            <button className="btn quiet" disabled={!text.trim()}>
+              Post
+            </button>
+            {kind === "work" && progress.pins.length > 0 && (
+              <button
+                type="button"
+                className="link"
+                onClick={() => setText([text.trim(), ...progress.pins.map((fact) => FACTS[fact])].filter(Boolean).join("\n"))}
+              >
+                Put my evidence in
+              </button>
+            )}
+          </div>
+        </form>
+      )}
+      {progress.log.length > 0 ? (
+        <ul className="events">
+          {progress.log.toReversed().map((entry, index) => (
+            <li key={index} data-kind={entry.kind}>
+              <small>{clock(entry.at)}</small>
+              <p>
+                {entry.kind && <b>{KINDS[entry.kind]} </b>}
+                {entry.text}
+              </p>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="soft">Everything that happens to this ticket is listed here.</p>
+      )}
+    </section>
   );
 }
 
@@ -371,15 +479,24 @@ function ResolveForm({ state }: ToolProps) {
       className="box"
       onSubmit={(event) => {
         event.preventDefault();
+        const data = new FormData(event.currentTarget);
+        const category = String(data.get("category"));
+        const code = String(data.get("code"));
+        if (!category || !code) return setError("Choose a category and a resolution code first.");
         if (choice === null) return setError("Choose a message first.");
         const result = update((draft) => {
-          resolve(draft, choice);
+          resolve(draft, choice, { category: Number(category), code: Number(code) });
           const progress = progressOf(draft)!;
           return progress.status === "done" ? wasClean(progress) : null;
         });
         if (typeof result === "boolean") recordScore(ticket.id, result);
       }}
     >
+      <h3>Resolution information</h3>
+      <div className="filing">
+        <Choice id="category" label="Category" options={CATEGORIES} />
+        <Choice id="code" label="Resolution code" options={RESOLUTION_CODES} />
+      </div>
       <h3>What will you tell {firstName(ticket.reporter)}?</h3>
       {ticket.closings.map((closing, index) => (
         <label key={closing.text} className="tick">
@@ -395,6 +512,22 @@ function ResolveForm({ state }: ToolProps) {
   );
 }
 
+function Choice({ id, label, options }: { id: string; label: string; options: readonly string[] }) {
+  return (
+    <div>
+      <label htmlFor={id}>{label}</label>
+      <select id={id} name={id} defaultValue="">
+        <option value="">-- Choose one --</option>
+        {options.map((option, index) => (
+          <option key={option} value={index}>
+            {option}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
 function EscalateForm({ state }: ToolProps) {
   const { pins } = progressOf(state)!;
   return (
@@ -405,7 +538,7 @@ function EscalateForm({ state }: ToolProps) {
         if (update(escalate)) updateLater("escalate", 1100, secondLineFixes);
       }}
     >
-      <h3>Send to second line</h3>
+      <h3>Change the assignment group to Second line support</h3>
       <p className="soft">
         {pins.length
           ? "These notes go with it:"
@@ -446,26 +579,34 @@ function Review({ state }: ToolProps) {
           <dd key={lesson}>{lesson}</dd>
         ))}
       </dl>
+      <Filing state={state} />
       {ticket.writingPrompt && <ReplyPractice ticket={ticket.id} prompt={ticket.writingPrompt} />}
-      <Paid ticket={ticket.id} />
       <NextButtons state={state} />
     </div>
   );
 }
 
-function Paid({ ticket }: { ticket: string }) {
-  const { paid, scores, desk } = useSimulator();
-  if (paid?.ticket !== ticket || !paid.amount) return null;
+/** Whether it was filed where the next person would look for it. */
+function Filing({ state }: ToolProps) {
+  const ticket = currentTicket(state)!;
+  const { values } = progressOf(state)!;
+  if (values.category === undefined) return null;
+  const { categories, codes = ["Solution provided"] } = FILING[ticket.id];
+  const category = CATEGORIES[values.category];
+  const code = RESOLUTION_CODES[values.code];
+  const notes = [
+    !categories.includes(category) && `You chose ${category}. ${categories[0]} fits better.`,
+    !codes.includes(code) && `The resolution code would usually be ‘${codes[0]}’.`,
+  ].filter(Boolean);
   return (
-    <p className="paid">
-      <span>
-        <b>+${paid.amount} for your desk.</b> You have ${budget(scores, desk)} to spend.
-        {scores[ticket] === "clean" && ` ${firstName(getTicket(ticket).reporter)} left you a note, too.`}
-      </span>
-      <button type="button" className="link" onClick={() => go("desk")}>
-        See your desk
-      </button>
-    </p>
+    <dl>
+      <dt>How you filed it</dt>
+      <dd>
+        {notes.length
+          ? `${notes.join(" ")} It matters because reports, and the next person, rely on it.`
+          : `${category}, ${code.toLowerCase()}. That’s right, so the next person can find it.`}
+      </dd>
+    </dl>
   );
 }
 

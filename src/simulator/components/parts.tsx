@@ -158,13 +158,21 @@ export function TabbedPanel({ state, panel, name }: { state: State; panel: Panel
   );
 }
 
+/** On a phone what you chose opens below the list, so go down to it. */
+export function showChosen(button: HTMLElement) {
+  if (window.innerWidth > 900) return;
+  const columns = button.closest(".columns");
+  requestAnimationFrame(() => columns?.lastElementChild?.scrollIntoView());
+}
+
 /** A list on the left, and whatever you chose from it on the right. */
 export function SideList({
   items,
   onChoose,
   children,
 }: {
-  items: { id: string; title: string; detail?: string; chosen: boolean }[];
+  /** Items that share a heading sit together under it. */
+  items: { id: string; title: string; detail?: string; chosen: boolean; heading?: string; fresh?: boolean }[];
   onChoose: (id: string) => void;
   children?: React.ReactNode;
 }) {
@@ -172,9 +180,18 @@ export function SideList({
     <div className="side">
       {children}
       <ul>
-        {items.map((item) => (
+        {items.map((item, index) => (
           <li key={item.id}>
-            <button type="button" aria-current={item.chosen} onClick={() => onChoose(item.id)}>
+            {item.heading && item.heading !== items[index - 1]?.heading && <h3>{item.heading}</h3>}
+            <button
+              type="button"
+              aria-current={item.chosen}
+              className={item.fresh ? "fresh" : undefined}
+              onClick={(event) => {
+                onChoose(item.id);
+                showChosen(event.currentTarget);
+              }}
+            >
               <b>{item.title}</b>
               {item.detail && <small>{item.detail}</small>}
             </button>

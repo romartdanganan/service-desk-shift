@@ -67,16 +67,16 @@ describe("typed questions", () => {
   );
 
   it("answers like a person, then gets back to the problem", () => {
-    expect(answer("INC000008", "whats the time")).toMatch(/^It’s 9:\d\d am by my clock\. Can we .+ my password\?$/);
-    expect(answer("INC000008", "who are you")).toMatch(/^It’s Harper Nguyen, HR adviser\./);
-    expect(reply("INC000008", "whats your staff number")).toEqual({ line: 0 });
-    expect(reply("INC000008", "can you verify who you are?")).toEqual({ line: 0 });
+    expect(answer("INC0000008", "whats the time")).toMatch(/^It’s 9:\d\d am by my clock\. Can we .+ my password\?$/);
+    expect(answer("INC0000008", "who are you")).toMatch(/^It’s Harper Nguyen, HR adviser\./);
+    expect(reply("INC0000008", "whats your staff number")).toEqual({ line: 0 });
+    expect(reply("INC0000008", "can you verify who you are?")).toEqual({ line: 0 });
   });
 
   it("still answers ordinary support questions", () => {
-    expect(answer("INC000008", "when did it start")).toBe("I noticed it this morning.");
-    expect(answer("INC000008", "what's the error message")).toMatch(/we’ve sent you a link/);
-    expect(answer("INC000003", "have you got a spare")).toMatch(/spare desktop/);
+    expect(answer("INC0000008", "when did it start")).toBe("I noticed it this morning.");
+    expect(answer("INC0000008", "what's the error message")).toMatch(/we’ve sent you a link/);
+    expect(answer("INC0000003", "have you got a spare")).toMatch(/spare desktop/);
     expect(answer("CALL-12", "when did it start")).toMatch(/Two days ago/);
     expect(answer("CALL-03", "is it just you")).toMatch(/A few of us/);
     expect(answer("CALL-16", "is it working now")).toBe("no, its still the same, im afraid");

@@ -3,14 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import { DisplayMenu } from "@/src/components/display-menu";
 import { FLOORS, type Floor, type Light } from "../data/lights-on";
-import { PAY } from "../desk";
 import { correction, ownLights } from "../lights";
-import { go, turnOn, useSimulator } from "../store";
+import { playLights, turnOn, useSimulator } from "../store";
 import { Explain } from "./explain";
 
 /** A game for learning commands: one floor of a dark building is one fault. */
 export function LightsOn() {
-  const { desk, game } = useSimulator();
+  const { lit, game } = useSimulator();
   const [open, setOpen] = useState<{ floor: Floor; round: number } | null>(null);
   const title = useRef<HTMLHeadingElement>(null);
 
@@ -23,7 +22,7 @@ export function LightsOn() {
   return (
     <main className="home lights">
       <div className="home-top">
-        <button type="button" className="link back" onClick={() => (open ? setOpen(null) : go(null))}>
+        <button type="button" className="link back" onClick={() => (open ? setOpen(null) : playLights(false))}>
           ← {open ? "All floors" : game ? "Back to work" : "Start page"}
         </button>
         <DisplayMenu />
@@ -46,7 +45,7 @@ export function LightsOn() {
                 <button type="button" onClick={() => start(floor)}>
                   <b>Floor {index + 1}</b>
                   <span>{floor.title}</span>
-                  <small>{ownLights(floor, desk.lit)} of 6 lit</small>
+                  <small>{ownLights(floor, lit)} of 6 lit</small>
                 </button>
               </li>
             ))}
@@ -61,7 +60,7 @@ export function LightsOn() {
 type Past = { command: string; output: string; means: string };
 
 function Night({ floor, onFloor }: { floor: Floor; onFloor: (floor: Floor) => void }) {
-  const { desk } = useSimulator();
+  const { lit } = useSimulator();
   const [at, setAt] = useState(0);
   const [past, setPast] = useState<Past[]>([]);
   const [text, setText] = useState("");
@@ -98,7 +97,7 @@ function Night({ floor, onFloor }: { floor: Floor; onFloor: (floor: Floor) => vo
     setWrong(null);
   }
 
-  const next = FLOORS.find((other) => other !== floor && ownLights(other, desk.lit) < 6);
+  const next = FLOORS.find((other) => other !== floor && ownLights(other, lit) < 6);
 
   return (
     <>
@@ -178,7 +177,7 @@ function Night({ floor, onFloor }: { floor: Floor; onFloor: (floor: Floor) => vo
             <p>
               {dim.length
                 ? `You looked at ${dim.length} of the 6, so ${dim.length === 1 ? "that window is" : "those windows are"} dim. Go again to light ${dim.length === 1 ? "it" : "them"} yourself.`
-                : `All six on your own. Each new window paid $${PAY.light}.`}
+                : "All six on your own."}
             </p>
             <div className="bar">
               {dim.length > 0 && (
@@ -191,9 +190,7 @@ function Night({ floor, onFloor }: { floor: Floor; onFloor: (floor: Floor) => vo
                   Next: {next.title.toLowerCase()}
                 </button>
               )}
-              <button type="button" className={dim.length || next ? "link" : "run"} onClick={() => go("desk")}>
-                See your desk
-              </button>
+              {!dim.length && !next && <p>Every window in the building is lit. You’ve used 12 real commands.</p>}
             </div>
           </div>
         )}
@@ -206,8 +203,8 @@ const COLOURS = { own: "#ffd772", shown: "#8b7a4d", dark: "#1f2949" };
 
 /** The building, ground floor at the bottom. The window you're working on has someone in it. */
 function Building({ current, at }: { current: Floor | null; at: number }) {
-  const { desk } = useSimulator();
-  const total = FLOORS.flatMap((floor) => floor.lights).filter(({ id }) => desk.lit[id] === "own").length;
+  const { lit } = useSimulator();
+  const total = FLOORS.flatMap((floor) => floor.lights).filter(({ id }) => lit[id] === "own").length;
   return (
     <svg
       viewBox="0 0 860 250"
@@ -236,7 +233,7 @@ function Building({ current, at }: { current: Floor | null; at: number }) {
             const here = current === floor && column === at;
             // Only what you've done this time round is lit on the floor you're on.
             const done = current !== floor || column < at;
-            const colour = done ? COLOURS[desk.lit[light.id] ?? "dark"] : COLOURS.dark;
+            const colour = done ? COLOURS[lit[light.id] ?? "dark"] : COLOURS.dark;
             return (
               <g key={light.id}>
                 <rect className="pane" x={x} y={y} width="48" height="46" fill={here ? "#33406b" : colour} />

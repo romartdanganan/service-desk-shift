@@ -4,7 +4,10 @@ import { useState } from "react";
 import { live } from "../../conditions";
 import {
   addToGroup,
+  changeAccount,
   checkIdentity,
+  createUser,
+  deleteUser,
   groupNames,
   isInGroup,
   progressOf,
@@ -13,36 +16,44 @@ import {
 } from "../../engine";
 import { update } from "../../store";
 import type { State } from "../../types";
-import { GROUPS, currentTicket, groupsOf, peopleFor, personById } from "../../world";
+import { GROUPS, accountOf, currentTicket, groupsOf, loginName, peopleIn, personById } from "../../world";
 import { Explain } from "../explain";
-import { Actions, PinButton, SideList, type ToolProps } from "../parts";
+import { Actions, PinButton, SideList, showChosen, type ToolProps } from "../parts";
 
 export function Directory({ state }: ToolProps) {
   const [search, setSearch] = useState("");
+  const [adding, setAdding] = useState(false);
   if (state.group) return <GroupPage state={state} name={state.group} />;
-  const people = peopleFor(currentTicket(state));
+  const people = peopleIn(state);
   const matches = Object.entries(people).filter(([, person]) =>
     `${person.name} ${person.department}`.toLowerCase().includes(search.toLowerCase()),
   );
-  // Whoever you're helping comes first.
+  // Grouped by department, as organisational units are. Whoever you're helping comes first.
   const reporter = currentTicket(state)?.reporter;
-  matches.sort(([a], [b]) => Number(b === reporter) - Number(a === reporter));
+  const heading = (id: string) => (id === reporter ? "On this ticket" : people[id].department);
+  matches.sort(
+    ([a, one], [b, two]) =>
+      Number(b === reporter) - Number(a === reporter) ||
+      heading(a).localeCompare(heading(b)) ||
+      one.name.localeCompare(two.name),
+  );
   return (
     <div className="columns">
       <SideList
         items={matches.map(([id, person]) => ({
           id,
           title: person.name,
-          detail: person.department,
-          chosen: id === state.person,
+          heading: heading(id),
+          chosen: id === state.person && !adding,
         }))}
-        onChoose={(id) =>
+        onChoose={(id) => {
+          setAdding(false);
           update((draft) => {
             draft.person = id;
             draft.identityResult = null;
             draft.notice = null;
-          })
-        }
+          });
+        }}
       >
         <label htmlFor="find" className="hidden-label">
           Find someone
@@ -55,9 +66,17 @@ export function Directory({ state }: ToolProps) {
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />
+        <button type="button" className="new-user" aria-current={adding} onClick={(event) => {
+            setAdding(true);
+            showChosen(event.currentTarget);
+          }}>
+          + New user
+        </button>
         {!matches.length && <p className="soft">Nobody by that name.</p>}
       </SideList>
-      {state.person && people[state.person] ? (
+      {adding ? (
+        <NewUser state={state} onDone={() => setAdding(false)} />
+      ) : state.person && people[state.person] ? (
         <Account key={state.person} state={state} id={state.person} />
       ) : (
         <div className="pad soft">Choose someone to see their account.</div>
@@ -67,7 +86,8 @@ export function Directory({ state }: ToolProps) {
 }
 
 function Account({ state, id }: { state: State; id: string }) {
-  const person = personById(id);
+  const person = peopleIn(state)[id];
+  const account = accountOf(state, id);
   const ticket = currentTicket(state);
   const progress = progressOf(state);
   const details = ticket?.accountDetails?.[id] ?? [];
@@ -84,20 +104,31 @@ function Account({ state, id }: { state: State; id: string }) {
         {person.job}, {person.department}
       </p>
       <dl className="facts">
-        {!has("Account") && <Detail label="Account">On, not locked</Detail>}
+        <Detail label="User logon name">{person.service ? person.name : `${loginName(person)}@acmeco.example`}</Detail>
+        {(!has("Account") || account.disabled) && (
+          <Detail label="Account">
+            {account.disabled ? "Disabled" : account.locked ? "Locked, too many wrong passwords" : "On, not locked"}
+          </Detail>
+        )}
         {details.map(([label, value, fact]) => (
           <Detail key={label} label={label}>
             {live(value, progress)} <PinButton state={state} fact={fact} />
           </Detail>
         ))}
         <Detail label="Password">
-          {person.password} {person.service && state.role === "sam" && <PinButton state={state} fact="rotated" />}
+          {account.reset ? "Temporary. Must be changed at next sign-in" : person.password}{" "}
+          {person.service && state.role === "sam" && <PinButton state={state} fact="rotated" />}
         </Detail>
         {!person.service && (
           <>
             <Detail label="Staff number">
-              {verified ? `${person.staffNumber}, checked` : "Hidden. Use the identity check"}
+              {!person.staffNumber
+                ? "Not given yet"
+                : verified
+                  ? `${person.staffNumber}, checked`
+                  : "Hidden. Use the identity check"}
             </Detail>
+            {person.manager && !has("Manager") && <Detail label="Manager">{person.manager}</Detail>}
             {!has("Two") && <Detail label="Two-step sign-in (MFA)">On</Detail>}
           </>
         )}
@@ -106,8 +137,10 @@ function Account({ state, id }: { state: State; id: string }) {
       {!person.service && <IdentityCheck state={state} id={id} />}
       {ticket?.recovery?.person === id && <RecoveryEmail state={state} id={id} />}
       <Actions state={state} actions={ticket?.accountActions?.[id]} />
+      {/* When the ticket has its own buttons for someone, those are the ones to use. */}
+      {!person.service && !ticket?.accountActions?.[id] && <AccountTasks state={state} id={id} />}
 
-      <h3>Groups</h3>
+      <h3>Member of</h3>
       <p className="soft">What this account can open. Press one to see it.</p>
       <ul className="groups">
         {groups.map((name) => (
@@ -119,7 +152,7 @@ function Account({ state, id }: { state: State; id: string }) {
             ) : (
               name
             )}
-            {state.addedGroups.includes(`${id}:${name}`) && (
+            {GROUPS[name] && !person.service && (
               <button
                 type="button"
                 className="link soft"
@@ -139,6 +172,104 @@ function Account({ state, id }: { state: State; id: string }) {
       )}
       {!person.service && <AddToGroup state={state} id={id} />}
     </div>
+  );
+}
+
+/** What Active Directory lets you do to any account. Whether you should is up to you. */
+function AccountTasks({ state, id }: { state: State; id: string }) {
+  const account = accountOf(state, id);
+  const change = (job: Parameters<typeof changeAccount>[2]) => () => update((draft) => changeAccount(draft, id, job));
+  return (
+    <div className="actions">
+      <button type="button" className="btn quiet" onClick={change("unlock")}>
+        Unlock account
+      </button>
+      <button type="button" className="btn quiet" onClick={change("reset")}>
+        Reset password
+      </button>
+      <button type="button" className="btn quiet" onClick={change(account.disabled ? "enable" : "disable")}>
+        {account.disabled ? "Enable account" : "Disable account"}
+      </button>
+      {state.created[id] && (
+        <button type="button" className="btn quiet" onClick={() => update((draft) => deleteUser(draft, id))}>
+          Delete
+        </button>
+      )}
+    </div>
+  );
+}
+
+function NewUser({ state, onDone }: { state: State; onDone: () => void }) {
+  const [first, setFirst] = useState("");
+  const [last, setLast] = useState("");
+  const [login, setLogin] = useState<string | null>(null);
+  const suggested = [first, last]
+    .map((part) => part.trim().toLowerCase().replace(/\s+/g, "-"))
+    .filter(Boolean)
+    .join(".");
+  const departments = [...new Set(Object.values(peopleIn(state)).map((person) => person.department))].sort();
+  return (
+    <form
+      className="pad new-account"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const data = new FormData(event.currentTarget);
+        const made = update((draft) =>
+          createUser(draft, {
+            first,
+            last,
+            login: login ?? suggested,
+            department: String(data.get("department")),
+            mustChange: data.has("must-change"),
+          }),
+        );
+        if (made) onDone();
+      }}
+    >
+      <h2>New user</h2>
+      <p className="soft">Use the spelling you were given. It becomes their sign-in name and email address.</p>
+      <div className="two-fields">
+        <div>
+          <label htmlFor="first-name">First name</label>
+          <input id="first-name" type="text" autoComplete="off" value={first} onChange={(e) => setFirst(e.target.value)} />
+        </div>
+        <div>
+          <label htmlFor="last-name">Last name</label>
+          <input id="last-name" type="text" autoComplete="off" value={last} onChange={(e) => setLast(e.target.value)} />
+        </div>
+      </div>
+      <label htmlFor="logon-name">User logon name</label>
+      <div className="logon">
+        <input
+          id="logon-name"
+          type="text"
+          autoComplete="off"
+          autoCapitalize="off"
+          value={login ?? suggested}
+          onChange={(event) => setLogin(event.target.value)}
+        />
+        <span>@acmeco.example</span>
+      </div>
+      <label htmlFor="department">
+        Department <small>Active Directory keeps each one in its own folder, called an organisational unit</small>
+      </label>
+      <select id="department" name="department">
+        {departments.map((name) => (
+          <option key={name}>{name}</option>
+        ))}
+      </select>
+      <p className="soft temp">A temporary password is made for you.</p>
+      <label className="tick">
+        <input type="checkbox" name="must-change" defaultChecked />
+        <span>User must change password at next sign-in</span>
+      </label>
+      <div className="bar">
+        <button className="btn">Create</button>
+        <button type="button" className="btn quiet" onClick={onDone}>
+          Cancel
+        </button>
+      </div>
+    </form>
   );
 }
 
@@ -244,7 +375,7 @@ function AddToGroup({ state, id }: { state: State; id: string }) {
 
 function GroupPage({ state, name }: { state: State; name: string }) {
   const group = GROUPS[name];
-  const people = peopleFor(currentTicket(state));
+  const people = peopleIn(state);
   const members = Object.keys(people).filter((id) => isInGroup(state, id, name));
   return (
     <div className="pad">

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { typeCommand } from "../../engine";
-import { owns, update } from "../../store";
+import { update } from "../../store";
 import type { State } from "../../types";
 import { TEAM, connectedMachine, suggestedCommands } from "../../world";
 import { PinButton } from "../parts";
@@ -29,7 +29,7 @@ export function Terminal({ state, remote = false }: { state: State; remote?: boo
       setText(next ? entries[entries.length - next].command : "");
     }
     // Tab still moves on when there's nothing to finish.
-    if (event.key === "Tab" && !event.shiftKey && text.trim() && owns("keyboard")) {
+    if (event.key === "Tab" && !event.shiftKey && text.trim()) {
       const typed = text.toLowerCase();
       const match = suggestedCommands(state, remote).find(
         ({ example }) => example.toLowerCase().startsWith(typed) && example.length > text.length,
@@ -80,7 +80,7 @@ export function Terminal({ state, remote = false }: { state: State; remote?: boo
         </form>
       </div>
       <div className="terminal-help">
-        <p>Commands to try. Press one to type it, then Run.</p>
+        <p>Commands to try. Press one to type it, then Run. Tab finishes a command, and the up arrow brings back the last one.</p>
         {suggestedCommands(state, remote).map((command) => (
           <button
             key={command.example}

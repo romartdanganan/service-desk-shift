@@ -2,32 +2,31 @@
 
 import { useSyncExternalStore } from "react";
 import type { Lit } from "./data/lights-on";
-import { EMPTY_DESK, budget, type ItemId, type MyDesk } from "./desk";
+import { newState } from "./engine";
 import { light } from "./lights";
-import type { State } from "./types";
+import type { MailState, Role, State } from "./types";
 
 // Where the running game lives. It's kept in this browser tab only, so a
 // refresh carries on where you left off and nothing is sent anywhere.
 
-const GAME_KEY = "desk-game-2";
-const PAUSED_KEY = "desk-paused";
+const GAME_KEY = "desk-game-3";
+const PAUSED_KEY = "desk-paused-3";
 const SCORES_KEY = "desk-calls-solved";
-const MY_DESK_KEY = "desk-mine";
+const LIGHTS_KEY = "desk-lights";
+const MAIL_KEY = "desk-mail";
 
 export type Scores = Record<string, "solved" | "clean">;
-/** Pages outside the work computer. `null` is the start page, or the game if one is open. */
-export type Place = "desk" | "lights" | null;
 type Snapshot = {
   game: State | null;
   paused: State | null;
   scores: Scores;
-  desk: MyDesk;
-  place: Place;
-  /** What the ticket you just finished added to your desk budget. */
-  paid: { ticket: string; amount: number } | null;
+  lit: Lit;
+  mail: MailState;
+  /** Lights on is a page of its own, outside the work computer. */
+  playingLights: boolean;
 };
 
-const EMPTY: Snapshot = { game: null, paused: null, scores: {}, desk: EMPTY_DESK, place: null, paid: null };
+const EMPTY: Snapshot = { game: null, paused: null, scores: {}, lit: {}, mail: {}, playingLights: false };
 let snapshot = EMPTY;
 let loaded = false;
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -66,9 +65,9 @@ function getSnapshot(): Snapshot {
       game: game && { ...game, waiting: null },
       paused: read<State | null>(session, PAUSED_KEY, null),
       scores: read<Scores>(local, SCORES_KEY, {}),
-      desk: { ...EMPTY_DESK, ...read<Partial<MyDesk>>(local, MY_DESK_KEY, {}) },
-      place: null,
-      paid: null,
+      lit: read<Lit>(local, LIGHTS_KEY, {}),
+      mail: read<MailState>(local, MAIL_KEY, {}),
+      playingLights: false,
     };
   }
   return snapshot;
@@ -80,6 +79,9 @@ export function setGame(game: State | null) {
   write(session, GAME_KEY, game);
 }
 
+/** Starts a shift or the practice calls. The inbox carries over, because it's shared. */
+export const begin = (role: Role | "alex") => setGame(newState(role, snapshot.mail));
+
 /** Goes back to the start page and keeps the game, so it can be picked up again. */
 export function pauseGame() {
   const paused = snapshot.game && { ...snapshot.game, waiting: null };
@@ -89,7 +91,7 @@ export function pauseGame() {
 }
 
 export function resumeGame() {
-  setGame(snapshot.paused);
+  setGame(snapshot.paused && { ...snapshot.paused, mail: snapshot.mail });
   publish({ ...snapshot, paused: null });
   write(session, PAUSED_KEY, null);
 }
@@ -99,8 +101,9 @@ export function update<T>(change: (draft: State) => T): T | undefined {
   if (!snapshot.game) return undefined;
   const draft = structuredClone(snapshot.game);
   const outcome = change(draft);
-  publish({ ...snapshot, game: draft });
+  publish({ ...snapshot, game: draft, mail: draft.mail });
   write(session, GAME_KEY, draft);
+  write(local, MAIL_KEY, draft.mail);
   return outcome;
 }
 
@@ -121,44 +124,20 @@ export function updateLater(waiting: string, delay: number, change: (draft: Stat
 export function recordScore(id: string, clean: boolean) {
   const best = clean || snapshot.scores[id] === "clean" ? "clean" : "solved";
   const scores: Scores = { ...snapshot.scores, [id]: best };
-  const amount = budget(scores, snapshot.desk) - budget(snapshot.scores, snapshot.desk);
-  publish({ ...snapshot, scores, paid: { ticket: id, amount } });
+  publish({ ...snapshot, scores });
   write(local, SCORES_KEY, scores);
 }
 
-/* ---------- your desk ---------- */
-
-export function go(place: Place) {
-  publish({ ...snapshot, place });
+export function playLights(playingLights: boolean) {
+  publish({ ...snapshot, playingLights });
   window.scrollTo({ top: 0 });
 }
 
-function saveDesk(desk: MyDesk) {
-  publish({ ...snapshot, desk });
-  write(local, MY_DESK_KEY, desk);
-}
-
-export function buy(id: ItemId) {
-  const { desk, scores } = snapshot;
-  const next = { ...desk, owned: [...desk.owned, id] };
-  if (desk.owned.includes(id) || budget(scores, next) < 0) return;
-  saveDesk(next);
-}
-
-/** Sent back for all of its money, so there's no wrong choice. */
-export function sendBack(id: ItemId) {
-  saveDesk({ ...snapshot.desk, owned: snapshot.desk.owned.filter((item) => item !== id) });
-}
-
 export function turnOn(id: string, shown: boolean) {
-  const lit: Lit = light(snapshot.desk.lit, id, shown);
-  saveDesk({ ...snapshot.desk, lit });
+  const lit = light(snapshot.lit, id, shown);
+  publish({ ...snapshot, lit });
+  write(local, LIGHTS_KEY, lit);
 }
-
-export const owns = (id: ItemId) => snapshot.desk.owned.includes(id);
-
-/** How long people take to answer. A proper headset helps. */
-export const replyDelay = () => (owns("headset") ? 250 : 850);
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
