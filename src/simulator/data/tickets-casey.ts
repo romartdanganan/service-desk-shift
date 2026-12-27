@@ -3,7 +3,7 @@ import type { Row, Ticket, TicketState } from "../types";
 // Casey's tickets: third line, finding out why things keep breaking.
 export const CASEY_TICKETS: Ticket[] = [
   {
-    id: "INC000010",
+    id: "INC0000010",
     role: "casey",
     reporter: "sam",
     title: "Card terminals have dropped three times this month",
@@ -273,7 +273,7 @@ export const CASEY_TICKETS: Ticket[] = [
       "‘show version’ is a real command on Cisco switches. Change requests work this way in ServiceNow and Jira Service Management.",
   },
   {
-    id: "INC000011",
+    id: "INC0000011",
     role: "casey",
     reporter: "jordan",
     title: "File server is almost out of space",

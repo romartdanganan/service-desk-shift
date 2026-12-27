@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { askForHelp, currentStep, foundButNotPinned, openTool, progressOf, togglePin } from "../engine";
+import { askForHelp, chatKey, currentStep, foundButNotPinned, openTool, progressOf, togglePin } from "../engine";
 import { clock, duration } from "../format";
 import { update } from "../store";
 import type { Level, Role } from "../types";
-import { FACTS, TEAM, currentTicket, fixBy, getTicket, toolName } from "../world";
+import { FACTS, TEAM, currentTicket, firstName, fixBy, getTicket, toolName } from "../world";
 import { Explain } from "./explain";
 import type { ToolProps } from "./parts";
 
@@ -37,7 +37,23 @@ export function Guide({ state }: ToolProps) {
       )}
       <NextStep state={state} />
       <Evidence state={state} />
+      <SecondScreen state={state} />
     </>
+  );
+}
+
+/** The conversation, still in view while you use the other tools. */
+function SecondScreen({ state }: ToolProps) {
+  const person = state.contact ?? currentTicket(state)!.reporter;
+  const said = (state.chats[chatKey(state, person)] ?? []).filter((message) => message.from !== "me").slice(-3);
+  if (state.tool === "phone" || state.tool === "mail" || !said.length) return null;
+  return (
+    <section className="said">
+      <h3>{firstName(person)} said</h3>
+      {said.map((message, index) => (
+        <p key={index}>{message.text}</p>
+      ))}
+    </section>
   );
 }
 

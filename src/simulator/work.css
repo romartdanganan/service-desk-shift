@@ -1,0 +1,293 @@
+/*
+ * Mail, the incident form and the fuller directory. Scoped under .sim,
+ * like simulator.css, and in the theme's own colours.
+ */
+
+/* ---------- Guide: what they said, while you're in another tool ---------- */
+
+.sim .said {
+  margin-top: 32px;
+}
+.sim .said h3 {
+  font-weight: 600;
+}
+.sim .said p {
+  margin-top: 6px;
+  color: var(--soft);
+  font-size: var(--small);
+  line-height: 1.45;
+}
+
+/* ---------- Lists with headings ---------- */
+
+.sim .side h3 {
+  margin: 16px 12px 4px;
+  color: var(--soft);
+  font-size: var(--small);
+  font-weight: 400;
+}
+.sim .side li:first-child h3 {
+  margin-top: 8px;
+}
+.sim .side .fresh > b {
+  font-weight: 700;
+}
+.sim .side .fresh > b::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--hot);
+}
+.sim .mail .side small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sim .desktop > nav button {
+  position: relative;
+}
+.sim .desktop > nav em {
+  position: absolute;
+  top: 6px;
+  left: calc(50% + 6px);
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--hot);
+  color: var(--background);
+  font-size: 0.75rem;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 18px;
+}
+
+/* ---------- Mail ---------- */
+
+.sim .mail article > p b {
+  font-weight: 600;
+}
+.sim .mail-address {
+  color: var(--soft);
+  overflow-wrap: anywhere;
+}
+.sim .mail-body {
+  max-width: 40rem;
+  margin: 20px 0 8px;
+}
+.sim .mail-body p + p {
+  margin-top: 12px;
+}
+.sim .mail-link {
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+}
+.sim .mail-file {
+  width: fit-content;
+  padding: 8px 14px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+}
+.sim .mail-body .link {
+  min-height: 0;
+}
+.sim .mail .box li + li {
+  margin-top: 6px;
+}
+.sim .box .mail-todo {
+  margin-top: 20px;
+}
+
+.sim .mail-end {
+  margin-top: 32px;
+}
+.sim .columns > :last-child {
+  scroll-margin-top: 60px;
+}
+
+/* ---------- The incident form ---------- */
+
+.sim .record-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+.sim .record-head h2 {
+  flex: 1 1 18rem;
+  margin: 0;
+}
+.sim .record-head h2 small {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--soft);
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.sim .record-head .bar {
+  margin: 0;
+}
+.sim .states {
+  display: flex;
+  gap: 4px;
+  margin-top: 16px;
+  font-size: var(--small);
+}
+.sim .states li {
+  flex: 1;
+  padding: 5px 12px;
+  background: var(--wash);
+  color: var(--soft);
+  text-align: center;
+}
+.sim .states li:first-child {
+  border-radius: 6px 0 0 6px;
+}
+.sim .states li:last-child {
+  border-radius: 0 6px 6px 0;
+}
+.sim .states li[aria-current] {
+  background: var(--foreground);
+  color: var(--background);
+  font-weight: 600;
+}
+.sim .fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 32px;
+  margin-top: 24px;
+}
+.sim .fields > div {
+  display: grid;
+  grid-template-columns: 8.5rem minmax(0, 1fr);
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.sim .fields dt {
+  color: var(--soft);
+}
+.sim .record .matrix {
+  margin-top: 12px;
+}
+.sim .matrix p {
+  margin: 4px 0 8px;
+}
+.sim .matrix td[aria-current] {
+  background: var(--foreground);
+  color: var(--background);
+  font-weight: 600;
+}
+.sim .matrix td,
+.sim .matrix th {
+  padding: 8px 12px;
+}
+.sim .filing {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 16px;
+  margin-bottom: 24px;
+}
+.sim .filing select {
+  margin-top: 4px;
+}
+.sim .notes form {
+  max-width: 42rem;
+  margin-bottom: 20px;
+}
+.sim .note-kinds {
+  display: flex;
+  gap: 24px;
+  margin-bottom: 8px;
+}
+.sim .note-kinds button {
+  min-height: 40px;
+  color: var(--soft);
+}
+.sim .note-kinds button[aria-pressed="true"] {
+  box-shadow: inset 0 -2px var(--foreground);
+  color: var(--foreground);
+  font-weight: 600;
+}
+.sim .notes label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--soft);
+  font-size: var(--small);
+  font-weight: 400;
+}
+.sim .notes .events p {
+  white-space: pre-line;
+}
+.sim .notes [data-kind] {
+  padding-inline: 12px;
+  background: var(--wash);
+}
+
+/* ---------- Directory ---------- */
+
+.sim .side .new-user {
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+.sim .new-account {
+  max-width: 34rem;
+}
+.sim .new-account > label:not(.tick),
+.sim .two-fields {
+  display: block;
+  margin-top: 20px;
+}
+.sim .two-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.sim .new-account input[type="text"],
+.sim .new-account select {
+  margin-top: 4px;
+}
+.sim .logon {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sim .logon input {
+  flex: 1;
+}
+.sim .new-account .temp {
+  margin-top: 20px;
+}
+
+@media (max-width: 620px) {
+  .sim .fields,
+  .sim .filing,
+  .sim .two-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sim .logon {
+    flex-wrap: wrap;
+  }
+  .sim .logon input {
+    flex-basis: 100%;
+  }
+  .sim .matrix thead {
+    display: table-header-group;
+  }
+  .sim .matrix tr {
+    display: table-row;
+  }
+  .sim .matrix td,
+  .sim .matrix td:nth-child(2) {
+    width: auto;
+    padding: 8px 6px;
+    font-size: var(--small);
+    white-space: normal;
+  }
+  .sim .matrix td[aria-current] {
+    color: var(--background);
+  }
+}

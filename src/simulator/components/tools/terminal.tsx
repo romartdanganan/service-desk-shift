@@ -9,6 +9,8 @@ import { PinButton } from "../parts";
 
 export function Terminal({ state, remote = false }: { state: State; remote?: boolean }) {
   const [text, setText] = useState("");
+  /** How far back the up arrow has gone. 0 is a new command. */
+  const [back, setBack] = useState(0);
   const screen = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const entries = remote ? state.remoteTerminal : state.terminal;
@@ -18,6 +20,25 @@ export function Terminal({ state, remote = false }: { state: State; remote?: boo
   useEffect(() => {
     screen.current?.scrollTo({ top: screen.current.scrollHeight });
   }, [entries.length]);
+
+  function onKey(event: React.KeyboardEvent) {
+    if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+      event.preventDefault();
+      const next = Math.max(0, Math.min(entries.length, back + (event.key === "ArrowUp" ? 1 : -1)));
+      setBack(next);
+      setText(next ? entries[entries.length - next].command : "");
+    }
+    // Tab still moves on when there's nothing to finish.
+    if (event.key === "Tab" && !event.shiftKey && text.trim()) {
+      const typed = text.toLowerCase();
+      const match = suggestedCommands(state, remote).find(
+        ({ example }) => example.toLowerCase().startsWith(typed) && example.length > text.length,
+      );
+      if (!match) return;
+      event.preventDefault();
+      setText(match.example);
+    }
+  }
 
   return (
     <div className="terminal">
@@ -39,6 +60,7 @@ export function Terminal({ state, remote = false }: { state: State; remote?: boo
             event.preventDefault();
             update((draft) => typeCommand(draft, text, remote));
             setText("");
+            setBack(0);
           }}
         >
           <label htmlFor="command">{prompt}</label>
@@ -48,6 +70,7 @@ export function Terminal({ state, remote = false }: { state: State; remote?: boo
             type="text"
             value={text}
             onChange={(event) => setText(event.target.value)}
+            onKeyDown={onKey}
             autoComplete="off"
             autoCapitalize="off"
             spellCheck={false}
@@ -57,7 +80,7 @@ export function Terminal({ state, remote = false }: { state: State; remote?: boo
         </form>
       </div>
       <div className="terminal-help">
-        <p>Commands to try. Press one to type it, then Run.</p>
+        <p>Commands to try. Press one to type it, then Run. Tab finishes a command, and the up arrow brings back the last one.</p>
         {suggestedCommands(state, remote).map((command) => (
           <button
             key={command.example}

@@ -1,19 +1,32 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import type { State } from "./types";
+import type { Lit } from "./data/lights-on";
+import { newState } from "./engine";
+import { light } from "./lights";
+import type { MailState, Role, State } from "./types";
 
 // Where the running game lives. It's kept in this browser tab only, so a
 // refresh carries on where you left off and nothing is sent anywhere.
 
-const GAME_KEY = "desk-game-2";
-const PAUSED_KEY = "desk-paused";
+const GAME_KEY = "desk-game-3";
+const PAUSED_KEY = "desk-paused-3";
 const SCORES_KEY = "desk-calls-solved";
+const LIGHTS_KEY = "desk-lights";
+const MAIL_KEY = "desk-mail";
 
 export type Scores = Record<string, "solved" | "clean">;
-type Snapshot = { game: State | null; paused: State | null; scores: Scores };
+type Snapshot = {
+  game: State | null;
+  paused: State | null;
+  scores: Scores;
+  lit: Lit;
+  mail: MailState;
+  /** Lights on is a page of its own, outside the work computer. */
+  playingLights: boolean;
+};
 
-const EMPTY: Snapshot = { game: null, paused: null, scores: {} };
+const EMPTY: Snapshot = { game: null, paused: null, scores: {}, lit: {}, mail: {}, playingLights: false };
 let snapshot = EMPTY;
 let loaded = false;
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -52,6 +65,9 @@ function getSnapshot(): Snapshot {
       game: game && { ...game, waiting: null },
       paused: read<State | null>(session, PAUSED_KEY, null),
       scores: read<Scores>(local, SCORES_KEY, {}),
+      lit: read<Lit>(local, LIGHTS_KEY, {}),
+      mail: read<MailState>(local, MAIL_KEY, {}),
+      playingLights: false,
     };
   }
   return snapshot;
@@ -63,6 +79,9 @@ export function setGame(game: State | null) {
   write(session, GAME_KEY, game);
 }
 
+/** Starts a shift or the practice calls. The inbox carries over, because it's shared. */
+export const begin = (role: Role | "alex") => setGame(newState(role, snapshot.mail));
+
 /** Goes back to the start page and keeps the game, so it can be picked up again. */
 export function pauseGame() {
   const paused = snapshot.game && { ...snapshot.game, waiting: null };
@@ -72,7 +91,7 @@ export function pauseGame() {
 }
 
 export function resumeGame() {
-  setGame(snapshot.paused);
+  setGame(snapshot.paused && { ...snapshot.paused, mail: snapshot.mail });
   publish({ ...snapshot, paused: null });
   write(session, PAUSED_KEY, null);
 }
@@ -82,8 +101,9 @@ export function update<T>(change: (draft: State) => T): T | undefined {
   if (!snapshot.game) return undefined;
   const draft = structuredClone(snapshot.game);
   const outcome = change(draft);
-  publish({ ...snapshot, game: draft });
+  publish({ ...snapshot, game: draft, mail: draft.mail });
   write(session, GAME_KEY, draft);
+  write(local, MAIL_KEY, draft.mail);
   return outcome;
 }
 
@@ -106,6 +126,17 @@ export function recordScore(id: string, clean: boolean) {
   const scores: Scores = { ...snapshot.scores, [id]: best };
   publish({ ...snapshot, scores });
   write(local, SCORES_KEY, scores);
+}
+
+export function playLights(playingLights: boolean) {
+  publish({ ...snapshot, playingLights });
+  window.scrollTo({ top: 0 });
+}
+
+export function turnOn(id: string, shown: boolean) {
+  const lit = light(snapshot.lit, id, shown);
+  publish({ ...snapshot, lit });
+  write(local, LIGHTS_KEY, lit);
 }
 
 function subscribe(listener: () => void) {

@@ -3,7 +3,7 @@ import type { Ticket } from "../types";
 // Morgan's tickets: the manager's decisions.
 export const MORGAN_TICKETS: Ticket[] = [
   {
-    id: "INC000012",
+    id: "INC0000012",
     role: "morgan",
     reporter: "riley",
     contacts: ["casey"],
@@ -169,7 +169,7 @@ export const MORGAN_TICKETS: Ticket[] = [
       "ServiceNow and Jira Service Management both show who holds each ticket and how long it has sat still.",
   },
   {
-    id: "INC000013",
+    id: "INC0000013",
     role: "morgan",
     reporter: "casey",
     contacts: ["alex"],

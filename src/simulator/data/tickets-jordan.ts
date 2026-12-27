@@ -3,7 +3,7 @@ import type { Row, Ticket, TicketState } from "../types";
 // Jordan's tickets: first line, the problems people report first.
 export const JORDAN_TICKETS: Ticket[] = [
   {
-    id: "INC000008",
+    id: "INC0000008",
     role: "jordan",
     reporter: "harper",
     title: "Can’t reset my own password",
@@ -128,7 +128,7 @@ export const JORDAN_TICKETS: Ticket[] = [
     realTools: "The directory works like Active Directory or Microsoft Entra ID.",
   },
   {
-    id: "INC000004",
+    id: "INC0000004",
     role: "jordan",
     reporter: "jamie",
     title: "Entire department can’t reach the CRM",
@@ -287,7 +287,7 @@ export const JORDAN_TICKETS: Ticket[] = [
       "Monitoring works like Azure Monitor, Datadog or PRTG. Tickets work like ServiceNow or Jira Service Management.",
   },
   {
-    id: "INC000002",
+    id: "INC0000002",
     role: "jordan",
     reporter: "alex",
     contacts: ["morgan"],
@@ -456,7 +456,7 @@ export const JORDAN_TICKETS: Ticket[] = [
       "The directory works like Active Directory or Microsoft Entra ID. Remote access works like TeamViewer or Quick Assist.",
   },
   {
-    id: "INC000005",
+    id: "INC0000005",
     role: "jordan",
     reporter: "taylor",
     title: "Can’t connect to the office VPN from home",
@@ -638,7 +638,7 @@ export const JORDAN_TICKETS: Ticket[] = [
       "Error 809 is a real Windows VPN error, and it usually means exactly this. VPN apps include Cisco AnyConnect, GlobalProtect and the one built into Windows.",
   },
   {
-    id: "INC000006",
+    id: "INC0000006",
     role: "jordan",
     reporter: "devon",
     title: "Second monitor not detected",
@@ -800,7 +800,7 @@ export const JORDAN_TICKETS: Ticket[] = [
       "The device list works like Microsoft Intune or Jamf. It shows every work computer and what’s installed on it.",
   },
   {
-    id: "INC000003",
+    id: "INC0000003",
     role: "jordan",
     reporter: "alex",
     title: "Laptop won’t power on",

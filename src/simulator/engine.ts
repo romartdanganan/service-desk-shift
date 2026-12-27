@@ -1,6 +1,7 @@
 import { holds, live, newTicketState, factsIn } from "./conditions";
 import { understand } from "./conversation";
-import type { Action, Requirement, Role, SettingsForm, State, Step, Ticket, TicketState, Tool } from "./types";
+import { MAIL } from "./data/mail";
+import type { Action, DirectoryJob, MailState, Requirement, Role, SettingsForm, State, Step, Ticket, TicketState, Tool } from "./types";
 import { runCommand } from "./terminal";
 import {
   GROUPS,
@@ -11,6 +12,10 @@ import {
   fixBy,
   getTicket,
   groupsOf,
+  accountOf,
+  loginName,
+  nameOf,
+  peopleIn,
   personById,
   ticketsFor,
 } from "./world";
@@ -20,7 +25,7 @@ import {
 
 export const START_OF_DAY = 540;
 
-export function newState(role: Role | "alex"): State {
+export function newState(role: Role | "alex", mail: MailState = {}): State {
   const state: State = {
     role,
     now: START_OF_DAY,
@@ -32,6 +37,10 @@ export function newState(role: Role | "alex"): State {
     tickets: {},
     groups: {},
     addedGroups: [],
+    accounts: {},
+    created: {},
+    mail,
+    message: null,
     chats: {},
     restored: {},
     contact: null,
@@ -113,6 +122,7 @@ export function openTool(state: State, tool: Tool) {
   if (state.tool !== tool) state.tab = 0;
   if (tool !== "directory") state.group = null;
   if (tool === "tickets" && !state.current) state.showList = true;
+  if (tool === "mail" && byEmail(currentTicket(state))) state.message = null;
   state.tool = tool;
   state.notice = null;
 }
@@ -124,6 +134,7 @@ export function openTicket(state: State, id: string) {
     tool: "tickets",
     form: null,
     contact: null,
+    message: null,
     openHint: null,
     notice: null,
     machine: null,
@@ -153,8 +164,18 @@ export function currentStep(state: State): (Step & { index: number }) | null {
   if (!ticket || !progress || progress.status === "done") return null;
   const index = ticket.steps.findIndex((step) => !holds(progress, step.doneWhen));
   if (index < 0) return null;
-  return { ...ticket.steps[index], index };
+  const step = ticket.steps[index];
+  // On a ticket that came by email, you talk to people by email.
+  if (step.tool === "phone" && byEmail(ticket)) {
+    return { ...step, tool: "mail", how: step.how.replace("Phone and chat", "Mail"), index };
+  }
+  return { ...step, index };
 }
+
+export const byEmail = (ticket: Ticket | null) => ticket?.channel === "EMAIL";
+
+/** Where you talk to the person who reported this. */
+export const talkTool = (ticket: Ticket): Tool => (byEmail(ticket) ? "mail" : "phone");
 
 /** True when the answer to this step is on screen but hasn't been pinned. */
 export function foundButNotPinned(progress: TicketState, step: Step): boolean {
@@ -208,7 +229,7 @@ export function answer(state: State): boolean {
   const ticket = getTicket(id);
   const person = ticket.reporter;
   progressOf(state)!.flags.met = true;
-  state.tool = "phone";
+  state.tool = talkTool(ticket);
   spend(state, 1);
   if (ticket.channel && ticket.channel !== "PHONE") {
     const kind = ticket.channel === "CHAT" ? "chat" : "email";
@@ -408,6 +429,13 @@ export function saveRecoveryEmail(state: State, person: string, typed: string) {
 }
 
 export function addToGroup(state: State, person: string, group: string) {
+  if (asked(state, person, "group", group)) {
+    if (mustAssignFirst(state)) return;
+    state.groups[person] = [...groupsOf(state, person), group];
+    spend(state, 1);
+    notify(state, "Saved.", `${nameOf(state, person)} is now in ${group}.`);
+    return settle(state);
+  }
   if (state.current && mustAssignFirst(state)) return;
   state.groups[person] = [...groupsOf(state, person), group];
   state.addedGroups.push(`${person}:${group}`);
@@ -420,7 +448,7 @@ export function addToGroup(state: State, person: string, group: string) {
   }
   if (person !== access.person || group !== access.group) {
     learn(state, "You added access that nobody asked for. Extra access is how leaks happen.");
-    return notify(state, "Saved.", `${personById(person).name} is now in ${group}. Was that the right group?`);
+    return notify(state, "Saved.", `${nameOf(state, person)} is now in ${group}. Was that the right group?`);
   }
   progress.flags.fixed = true;
   record(state, `Added ${personById(person).name} to ${group}.`);
@@ -432,16 +460,187 @@ export function addToGroup(state: State, person: string, group: string) {
 }
 
 export function removeFromGroup(state: State, person: string, group: string) {
+  const undoing = state.addedGroups.includes(`${person}:${group}`);
   state.groups[person] = groupsOf(state, person).filter((name) => name !== group);
   state.addedGroups = state.addedGroups.filter((added) => added !== `${person}:${group}`);
   spend(state, 1);
   const access = currentTicket(state)?.groupAccess;
   if (access?.person === person && access.group === group) delete progressOf(state)!.flags.fixed;
-  notify(state, "Removed.", `${personById(person).name} is no longer in ${group}.`);
+  if (!undoing && !asked(state, person, "group", group)) return nobodyAsked(state, person);
+  notify(state, "Removed.", `${nameOf(state, person)} is no longer in ${group}.`);
+  settle(state);
+}
+
+/* Resets, unlocks, leavers and new starters: Directory lets you do these to
+   anyone, as the real one does. What matters is whether someone asked. */
+
+function openTasks(state: State) {
+  const progress = progressOf(state);
+  const ticket = progress?.status === "done" ? [] : (currentTicket(state)?.directory ?? []);
+  const mail = MAIL.filter(({ id, scam, task }) => task && !scam && !/right|wrong/.test(state.mail[id] ?? ""));
+  return [...ticket, ...mail.map(({ task }) => task!)];
+}
+
+const asked = (state: State, person: string, job: DirectoryJob, group?: string) =>
+  openTasks(state).some(
+    (task) => task.person === person && task.does.includes(job) && (!group || !task.groups || task.groups.includes(group)),
+  );
+
+/** Doing what a scam asked for is how it works, so that email is lost. */
+function fellFor(state: State, person: string, job: DirectoryJob): boolean {
+  const scam = MAIL.find(
+    ({ id, scam, task }) =>
+      scam && task?.person === person && task.does.includes(job) && ["read", "doing"].includes(state.mail[id]),
+  );
+  if (!scam) return false;
+  state.mail[scam.id] = "wrong";
+  notify(state, "Security", `That email about ${nameOf(state, person)} was a scam. We’ve locked the account just in time. Open it again to see the signs.`);
+  return true;
+}
+
+function nobodyAsked(state: State, person: string) {
+  learn(state, "You changed an account that nobody asked you to change. Every change needs a reason you can point to.");
+  notify(state, "Morgan", `I can see a change to ${nameOf(state, person)}’s account. Who asked for that? There should always be a ticket or an email.`);
+}
+
+/** Ticks off anything that's now done, on the ticket and in the inbox. */
+function settle(state: State) {
+  const progress = progressOf(state);
+  if (progress && progress.status !== "done") {
+    for (const task of currentTicket(state)?.directory ?? []) {
+      if (progress.flags[task.flag] || !task.done(state)) continue;
+      progress.flags[task.flag] = true;
+      if (task.log) record(state, task.log);
+    }
+    markFixed(state);
+  }
+  for (const { id, from, scam, task } of MAIL) {
+    if (scam || !task || /right|wrong/.test(state.mail[id] ?? "") || !task.done(state)) continue;
+    state.mail[id] = "right";
+    if (task.thanks) notify(state, from, task.thanks);
+  }
+}
+
+export function changeAccount(state: State, person: string, job: "unlock" | "reset" | "disable" | "enable") {
+  if (state.current && mustAssignFirst(state)) return;
+  const name = nameOf(state, person);
+  const account = accountOf(state, person);
+  spend(state, 1);
+  if (job === "unlock" && !account.locked) return notify(state, "Nothing to do.", `${name}’s account isn’t locked.`);
+  state.accounts[person] = {
+    ...state.accounts[person],
+    ...{ unlock: { locked: false }, reset: { reset: true }, disable: { disabled: true }, enable: { disabled: false } }[job],
+  };
+  if (job === "enable") return notify(state, "Enabled.", `${name} can sign in again.`);
+  if (fellFor(state, person, job)) return;
+  if (!asked(state, person, job)) return nobodyAsked(state, person);
+  const done = {
+    unlock: `${name} can sign in with their own password.`,
+    reset: `${name} has a temporary password, and must choose their own at the next sign-in.`,
+    disable: `${name} can’t sign in any more. Their files are still there.`,
+  }[job];
+  notify(state, "Saved.", done);
+  settle(state);
+}
+
+export type NewUser = { first: string; last: string; login: string; department: string; mustChange: boolean };
+
+/** Returns the new account's id, or null when it wasn't made. */
+export function createUser(state: State, user: NewUser): string | null {
+  if (state.current && mustAssignFirst(state)) return null;
+  const tidy = (text: string) => text.trim().replace(/\s+/g, " ");
+  const name = `${tidy(user.first)} ${tidy(user.last)}`;
+  const login = user.login.trim().toLowerCase();
+  if (!tidy(user.first) || !tidy(user.last)) {
+    notify(state, "Not saved.", "A new account needs a first and a last name.");
+    return null;
+  }
+  if (!/^[a-z][a-z'-]*\.[a-z'-]+$/.test(login)) {
+    notify(state, "Not saved.", "Sign-in names here are first name, full stop, last name, such as alex.rivera.");
+    return null;
+  }
+  const people = peopleIn(state);
+  if (people[login] || Object.values(people).some((person) => loginName(person) === login)) {
+    notify(state, "Not saved.", `${login} already exists.`);
+    return null;
+  }
+  if (!user.mustChange) {
+    notify(state, "Not saved.", "Tick ‘must change password’. Otherwise you’d know their password for as long as they use it.");
+    return null;
+  }
+  spend(state, 4);
+  state.created[login] = {
+    name,
+    job: "New starter",
+    department: user.department,
+    password: "Temporary. Must be changed at first sign-in",
+    groups: ["All staff"],
+  };
+  state.person = login;
+  if (asked(state, login, "create")) {
+    notify(state, "Created.", `${name} has an account. Now add the groups they need.`);
+    settle(state);
+  } else {
+    learn(state, "You made an account nobody asked for. Unused accounts are an easy way in.");
+    notify(state, "Morgan", `Who is ${name}? Check the spelling, and only make accounts someone has asked for.`);
+  }
+  return login;
+}
+
+/** Only for accounts you made by mistake. */
+export function deleteUser(state: State, person: string) {
+  delete state.created[person];
+  delete state.groups[person];
+  delete state.accounts[person];
+  state.person = null;
+  spend(state, 1);
+  notify(state, "Deleted.", "That was only possible because the account was new and empty.");
+}
+
+/* ---------- the inbox ---------- */
+
+const AT_ONCE = 4;
+
+/** A few emails at a time. Each one you deal with lets another in. */
+export function inbox(state: State) {
+  const handled = MAIL.filter(({ id }) => /right|wrong/.test(state.mail[id] ?? "")).length;
+  return MAIL.slice(0, AT_ONCE + handled).reverse();
+}
+
+export const unread = (state: State) => inbox(state).filter(({ id }) => !state.mail[id]).length;
+
+export function openMail(state: State, id: string) {
+  state.message = id;
+  state.notice = null;
+  state.mail[id] ??= "read";
+}
+
+export function judge(state: State, id: string, scam: boolean) {
+  const mail = MAIL.find((item) => item.id === id)!;
+  spend(state, 1);
+  if (scam !== Boolean(mail.scam)) state.mail[id] = "wrong";
+  else state.mail[id] = mail.task && !mail.scam ? "doing" : "right";
+  settle(state);
+}
+
+export function emptyInbox(state: State) {
+  state.mail = {};
+  state.message = null;
+  state.accounts = {};
+  state.created = {};
+  if (!state.current) state.groups = {};
 }
 
 export const isInGroup = (state: State, person: string, group: string) => groupsOf(state, person).includes(group);
 export const groupNames = Object.keys(GROUPS);
+
+/* ---------- writing on the ticket ---------- */
+
+export function addNote(state: State, text: string, kind: "work" | "comment") {
+  if (!text.trim()) return;
+  spend(state, 1);
+  progressOf(state)!.log.push({ at: state.now, text: text.trim(), kind });
+}
 
 /* ---------- finishing ---------- */
 
@@ -483,7 +682,7 @@ export function secondLineFixes(state: State) {
 const BLAMING =
   /please (don|keep|store|type|be careful|use less|charge|ring|plan|you)|your end|careful|policy is|against policy|next time|failed the|someone else fixed|very busy|on you if|HR should/i;
 
-export function resolve(state: State, choice: number) {
+export function resolve(state: State, choice: number, filed?: { category: number; code: number }) {
   const ticket = currentTicket(state)!;
   const progress = progressOf(state)!;
   const closing = ticket.closings[choice];
@@ -507,6 +706,7 @@ export function resolve(state: State, choice: number) {
         : `Your last message left ${name} guessing. Say what happened in plain words.`,
     );
   }
+  if (filed) Object.assign(progress.values, filed);
   progress.reply = closing.reply;
   progress.status = "done";
   state.notice = null;
@@ -520,7 +720,7 @@ export const wasClean = (progress: TicketState) => !progress.lessons.length && !
 
 export function startCall(state: State, id: string) {
   const { shift } = state;
-  Object.assign(state, newState("calls"), { shift });
+  Object.assign(state, newState("calls", state.mail), { shift });
   state.tickets[id] = newTicketState();
   state.ringing = id;
 }

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { availableLines } from "../../conversation";
-import { chatKey, helloBack, progressOf, say, sayHello } from "../../engine";
+import { byEmail, chatKey, helloBack, openTool, progressOf, say, sayHello } from "../../engine";
 import { update, updateLater } from "../../store";
 import type { State } from "../../types";
 import { currentTicket, firstName, personById } from "../../world";
@@ -18,6 +18,24 @@ function speak(state: State, person: string, typed: string, line?: number) {
 }
 
 export function Phone({ state }: ToolProps) {
+  const ticket = currentTicket(state);
+  if (byEmail(ticket)) {
+    return (
+      <div className="pad">
+        <p>{firstName(ticket!.reporter)} wrote by email, so keep it there.</p>
+        <div className="bar">
+          <button type="button" className="btn" onClick={() => update((draft) => openTool(draft, "mail"))}>
+            Open Mail
+          </button>
+        </div>
+      </div>
+    );
+  }
+  return <Conversation state={state} />;
+}
+
+/** Talking to whoever the ticket is about. Mail shows this too, for tickets that came by email. */
+export function Conversation({ state }: ToolProps) {
   const [text, setText] = useState("");
   const list = useRef<HTMLDivElement>(null);
   const ticket = currentTicket(state);
@@ -38,6 +56,7 @@ export function Phone({ state }: ToolProps) {
     return <OpenTicketFirst>Open a ticket first, then you can talk to the person who reported it.</OpenTicketFirst>;
   }
 
+  const email = byEmail(ticket);
   const contacts = [ticket.reporter, ...(ticket.contacts ?? [])];
   const isReporter = person === ticket.reporter;
   const introduced = !isReporter || progress.flags.met;
@@ -49,8 +68,8 @@ export function Phone({ state }: ToolProps) {
     .slice(0, 5);
 
   return (
-    <div className={contacts.length > 1 ? "columns talk" : "talk"}>
-      {contacts.length > 1 && (
+    <div className={contacts.length > 1 && !email ? "columns talk" : "talk"}>
+      {contacts.length > 1 && !email && (
         <SideList
           items={contacts.map((id) => ({
             id,
@@ -88,7 +107,7 @@ export function Phone({ state }: ToolProps) {
           {waiting && (
             <div className="message soft">
               <b>{firstName(person)}</b>
-              <span>{ticket.channel === "PHONE" || ticket.rings ? "Thinking..." : "Typing..."}</span>
+              <span>{ticket.channel === "PHONE" || ticket.rings ? "Thinking..." : email ? "Writing back..." : "Typing..."}</span>
             </div>
           )}
         </div>
@@ -134,7 +153,7 @@ export function Phone({ state }: ToolProps) {
                 id="message"
                 type="text"
                 autoComplete="off"
-                placeholder={`Type to ${firstName(person)}`}
+                placeholder={`${email ? "Reply" : "Type"} to ${firstName(person)}`}
                 value={text}
                 onChange={(event) => setText(event.target.value)}
               />

@@ -13,7 +13,8 @@ import { CASEY_TICKETS } from "./data/tickets-casey";
 import { JORDAN_TICKETS } from "./data/tickets-jordan";
 import { MORGAN_TICKETS } from "./data/tickets-morgan";
 import { SAM_TICKETS } from "./data/tickets-sam";
-import type { Command, Panel, Person, PlannedWork, Role, State, System, Ticket, Tool } from "./types";
+import { MAIL } from "./data/mail";
+import type { AccountState, Command, Panel, Person, PlannedWork, Role, State, System, Ticket, Tool } from "./types";
 
 // Looks things up in the data, taking the open ticket into account: a
 // ticket can bring its own people, systems and devices with it.
@@ -33,6 +34,9 @@ export function getTicket(id: string): Ticket {
   if (!ticket) throw new Error(`Unknown ticket ${id}`);
   return ticket;
 }
+
+/** Practice calls get an incident number too, like anything a service desk works on. */
+export const numberOf = (ticket: Ticket) => ticket.id.replace("CALL-", "INC00001");
 
 export const ticketsFor = (role: Role) => TICKETS.filter((ticket) => ticket.role === role);
 
@@ -58,6 +62,7 @@ export const TOOLS: { id: Tool; name: string; about: string; /** The real produc
     like: "Like ServiceNow or Jira Service Management",
   },
   { id: "phone", name: "Phone and chat", about: "Ask before you guess.", like: "Like Teams and a desk phone" },
+  { id: "mail", name: "Mail", about: "The shared inbox. Not everyone is who they say.", like: "Like Outlook" },
   {
     id: "directory",
     name: "Directory",
@@ -106,7 +111,15 @@ export const toolName = (id: Tool) => TOOLS.find((tool) => tool.id === id)!.name
 
 /** Minutes allowed to fix a ticket, by priority. */
 export const FIX_MINUTES: Record<number, number> = { 1: 240, 2: 480, 3: 1440, 4: 4320 };
-export const PRIORITY: Record<number, string> = { 1: "Critical", 2: "High", 3: "Medium", 4: "Low" };
+export const PRIORITY: Record<number, string> = {
+  1: "Critical",
+  2: "High",
+  3: "Moderate",
+  4: "Low",
+  5: "Planning",
+};
+/** ServiceNow works priority out from the other two. Both run from 0, low, to 2, high. */
+export const priorityFor = (impact: number, urgency: number) => 5 - impact - urgency;
 export const fixBy = (ticket: Ticket) => ticket.openedAt + FIX_MINUTES[ticket.priority];
 
 export const currentTicket = (state: State) => (state.current ? getTicket(state.current) : null);
@@ -121,7 +134,26 @@ export const firstName = (id: string) => allPeople[id].name.split(" ")[0];
 /** The name an account signs in with, such as alex.rivera. */
 export const loginName = (person: Person) => person.name.toLowerCase().replace(" ", ".");
 
-export const groupsOf = (state: State, id: string) => state.groups[id] ?? allPeople[id].groups;
+/** What finished emails changed in Directory, so it's still true on the next call. */
+const finished = (state: State) => MAIL.filter((mail) => state.mail[mail.id] === "right" && mail.task?.leaves);
+
+/** Everyone in Directory right now, including people you added. */
+export function peopleIn(state: State): Record<string, Person> {
+  const added = Object.assign({}, ...finished(state).map((mail) => mail.task!.leaves!.people ?? {}));
+  return { ...peopleFor(currentTicket(state)), ...added, ...state.created };
+}
+
+export const nameOf = (state: State, id: string) => (peopleIn(state)[id] ?? personById(id)).name;
+
+export function accountOf(state: State, id: string): AccountState {
+  const lasting = finished(state).map((mail) => mail.task!.leaves!.accounts?.[id] ?? {});
+  return Object.assign({ locked: peopleIn(state)[id]?.locked ?? false }, ...lasting, state.accounts[id]);
+}
+
+export function groupsOf(state: State, id: string): string[] {
+  const lasting = finished(state).find((mail) => mail.task!.leaves!.groups?.[id])?.task!.leaves!.groups![id];
+  return state.groups[id] ?? lasting ?? (peopleIn(state)[id] ?? allPeople[id])?.groups ?? [];
+}
 
 const HEALTHY: Pick<System, "history" | "problem" | "events" | "fact"> = {
   history: "1".repeat(12),

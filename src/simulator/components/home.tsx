@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { DisplayMenu } from "@/src/components/display-menu";
 import { PRACTICE_CALLS } from "../data/practice-calls";
-import { newState } from "../engine";
+import { FLOORS, LIGHTS } from "../data/lights-on";
 import { clock } from "../format";
-import { resumeGame, setGame, useSimulator } from "../store";
+import { begin, playLights, resumeGame, useSimulator } from "../store";
 import type { Role, State } from "../types";
 import { TEAM, ticketsFor } from "../world";
 
@@ -21,7 +21,8 @@ const nameOf = (role: State["role"]) =>
   role === "calls" ? "Practice calls" : role === "alex" ? "Alex Rivera" : TEAM[role].name;
 
 export function Home() {
-  const { scores, paused } = useSimulator();
+  const { scores, paused, lit } = useSimulator();
+  const windows = LIGHTS.filter((light) => lit[light.id] === "own").length;
   const solved = PRACTICE_CALLS.filter((call) => scores[call.id]).length;
   return (
     <main className="home">
@@ -52,15 +53,24 @@ export function Home() {
         </>
       )}
 
-      <h2>Start with one call</h2>
+      <h2>Start small</h2>
       <ul className="people">
         <li>
-          <button type="button" onClick={() => setGame(newState("calls"))}>
+          <button type="button" onClick={() => begin("calls")}>
             <b>Practice calls</b>
             <span>
               {PRACTICE_CALLS.length} short problems by phone, email and chat. Pick any, or take five in a row.
             </span>
             <small>{solved ? `${solved} of ${PRACTICE_CALLS.length} solved` : "New to IT? Start here"}</small>
+          </button>
+        </li>
+        <li>
+          <button type="button" onClick={() => playLights(true)}>
+            <b>Lights on</b>
+            <span>
+              A game for learning commands. Follow {FLOORS.length} faults through a dark building, one window at a time.
+            </span>
+            <small>{windows ? `${windows} of ${LIGHTS.length} lit` : "Never typed one? Start here"}</small>
           </button>
         </li>
       </ul>
@@ -69,7 +79,7 @@ export function Home() {
       <ul className="people">
         {PEOPLE.map(({ role, about }) => (
           <li key={role}>
-            <button type="button" onClick={() => setGame(newState(role))}>
+            <button type="button" onClick={() => begin(role)}>
               <b>{nameOf(role)}</b>
               <span>{about}</span>
               <small>{role === "alex" ? "Two problems" : `${ticketsFor(role).length} tickets`}</small>

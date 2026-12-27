@@ -1,11 +1,27 @@
 import { describe, expect, it } from "vitest";
 import { factsIn, holds, live } from "./conditions";
 import { availableLines } from "./conversation";
+import { FILING } from "./data/filing";
 import { GLOSSARY } from "./data/glossary";
+import { MAIL } from "./data/mail";
 import * as engine from "./engine";
 import { openTicket as open } from "./test-helpers";
-import type { Action, Command, State, Tab, Ticket } from "./types";
-import { FACTS, PRIORITY, TEAM, TICKETS, connectedMachine, currentTicket, panelsFor, personById, systemsFor } from "./world";
+import type { Action, Command, DirectoryTask, State, Tab, Ticket } from "./types";
+import {
+  FACTS,
+  PRIORITY,
+  TEAM,
+  TICKETS,
+  accountOf,
+  connectedMachine,
+  currentTicket,
+  groupsOf,
+  panelsFor,
+  peopleIn,
+  personById,
+  priorityFor,
+  systemsFor,
+} from "./world";
 
 // Plays every ticket the way a careful person would: do what the guide
 // asks, try whatever each tool offers, and leave the wrong options alone.
@@ -62,6 +78,26 @@ function lookUpPeople(state: State, ticket: Ticket) {
     engine.addToGroup(state, groupAccess.person, groupAccess.group);
   }
   for (const actions of Object.values(ticket.accountActions ?? {})) act(state, actions);
+  for (const task of ticket.directory ?? []) doTask(state, task);
+}
+
+/** Does what a ticket or an email asks for in Directory. */
+function doTask(state: State, { person, does, groups = [] }: Pick<DirectoryTask, "person" | "does" | "groups">) {
+  for (const job of does) {
+    if (job === "create" && !state.created[person]) {
+      const [first, last] = person.split(".").map((part) => part[0].toUpperCase() + part.slice(1));
+      engine.createUser(state, { first, last, login: person, department: "Sales", mustChange: true });
+    }
+    if (job === "group") {
+      if (person in state.created || person === "nico") {
+        for (const group of groups) {
+          if (group === "Support") engine.removeFromGroup(state, person, group);
+          else if (!engine.isInGroup(state, person, group)) engine.addToGroup(state, person, group);
+        }
+      }
+    }
+    if (job === "unlock" || job === "disable") engine.changeAccount(state, person, job);
+  }
 }
 
 function tryEverything(state: State, ticket: Ticket) {
@@ -133,6 +169,87 @@ describe("mistakes", () => {
     engine.resolve(state, 0);
     expect(progress(state).status).toBe("open");
     expect(state.notice).not.toBeNull();
+  });
+});
+
+describe("directory", () => {
+  it("lets you change anyone, but asks who wanted it", () => {
+    const state = open(TICKETS.find((ticket) => ticket.id === "CALL-01")!);
+    engine.changeAccount(state, "jamie", "disable");
+    expect(accountOf(state, "jamie").disabled).toBe(true);
+    expect(progress(state).lessons).toHaveLength(1);
+    engine.typeCommand(state, "net user jamie.chen /domain", false);
+    expect(state.terminal.at(-1)!.output).toMatch(/Account active {6}No/);
+  });
+  it("won't make the same account twice, or one with a password you'd both know", () => {
+    const state = engine.newState("calls");
+    const user = { first: "Jamie", last: "Chen", login: "jamie.chen", department: "Sales", mustChange: true };
+    expect(engine.createUser(state, user)).toBeNull();
+    expect(engine.createUser(state, { ...user, last: "Fox", login: "jamie.fox", mustChange: false })).toBeNull();
+    expect(engine.createUser(state, { ...user, last: "Fox", login: "jamie.fox" })).toBe("jamie.fox");
+    expect(peopleIn(state)["jamie.fox"].name).toBe("Jamie Fox");
+  });
+});
+
+describe("the inbox", () => {
+  const jobs = (state: State) => {
+    for (const mail of MAIL) {
+      expect(engine.inbox(state)).toContain(mail);
+      engine.openMail(state, mail.id);
+      engine.judge(state, mail.id, Boolean(mail.scam));
+      if (mail.task && !mail.scam) doTask(state, mail.task);
+      expect(state.mail[mail.id], mail.id).toBe("right");
+    }
+  };
+
+  it("can be finished with every email right, and nobody complaining", () => {
+    const state = engine.newState("calls");
+    jobs(state);
+    expect(state.notice?.from).not.toBe("Morgan");
+    expect(engine.unread(state)).toBe(0);
+  });
+
+  it("remembers what was done on the next call", () => {
+    const state = engine.newState("calls");
+    jobs(state);
+    engine.startCall(state, "CALL-01");
+    expect(accountOf(state, "imani").locked).toBe(false);
+    expect(accountOf(state, "tao").disabled).toBe(true);
+    expect(groupsOf(state, "nico")).toEqual(["All staff", "Sales"]);
+    expect(groupsOf(state, "marlo.finch")).toContain("CRM users");
+  });
+
+  it("counts doing what a scam asked for as falling for it", () => {
+    const state = engine.newState("calls");
+    engine.openMail(state, "reset");
+    engine.changeAccount(state, "morgan", "reset");
+    expect(state.mail.reset).toBe("wrong");
+  });
+
+  it("only calls it genuine when it comes from our address, or says so", () => {
+    for (const mail of MAIL) {
+      if (mail.address.endsWith("@acmeco.example")) expect(mail.scam, mail.id).toBeFalsy();
+      expect(mail.why.length).toBeGreaterThan(1);
+    }
+  });
+});
+
+describe("filing", () => {
+  it.each(TICKETS.map((ticket) => [ticket.id, ticket] as const))("%s has a category and a sensible priority", (id, ticket) => {
+    expect(FILING[id].categories.length).toBeGreaterThan(0);
+    expect(priorityFor(ticket.impact, ticket.urgency)).toBe(ticket.priority);
+  });
+});
+
+describe("the terminal", () => {
+  it("answers every command the knowledge base teaches", () => {
+    const state = open(TICKETS.find((ticket) => ticket.id === "CALL-02")!);
+    const typed = ["ping crm.acmeco.example", "nslookup files.acmeco.example", "tracert crm.acmeco.example", "net use",
+      "tasklist", "systeminfo", "ipconfig", "ipconfig /all", "ipconfig/flushdns", "gpupdate /force", "gpresult /r"];
+    for (const command of typed) {
+      engine.typeCommand(state, command, false);
+      expect(state.terminal.at(-1)!.output, command).not.toBe("");
+    }
   });
 });
 
