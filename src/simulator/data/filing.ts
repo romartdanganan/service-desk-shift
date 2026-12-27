@@ -59,4 +59,7 @@ export const FILING: Record<string, Filing> = {
   "CALL-19": { categories: ["Account and access"] },
   "CALL-20": { categories: ["Account and access", "Security"] },
   "CALL-21": { categories: ["Network", "Software"] },
+  "CALL-22": { categories: ["Software", "Hardware"] },
+  "CALL-23": { categories: ["Account and access", "Software"] },
+  "CALL-24": { categories: ["Software"] },
 };

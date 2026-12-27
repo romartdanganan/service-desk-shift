@@ -3,6 +3,8 @@
 // (engine.ts) knows how to play any ticket, so adding one means writing
 // data, not code.
 
+import type { AccountJob } from "./data/account-jobs";
+
 export type Role = "jordan" | "sam" | "casey" | "morgan" | "calls";
 
 export type Tool =
@@ -121,7 +123,7 @@ export type Person = {
 /** What's been done to an account since. */
 export type AccountState = { locked?: boolean; disabled?: boolean; reset?: boolean };
 
-export type DirectoryJob = "unlock" | "reset" | "disable" | "create" | "group";
+export type DirectoryJob = "unlock" | "reset" | "disable" | "enable" | "create" | "group";
 
 /** Work in Directory that someone asked for, on a ticket or by email. */
 export type DirectoryTask = {
@@ -285,6 +287,9 @@ export type State = {
   accounts: Record<string, AccountState>;
   created: Record<string, Person>;
   mail: MailState;
+  /** The account job you've picked up in Directory, and who you've helped so far. */
+  job: AccountJob | null;
+  jobsDone: string[];
   /** The open email. `null` is the ticket's own, when it came by email. */
   message: string | null;
   chats: Record<string, Message[]>;

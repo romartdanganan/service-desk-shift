@@ -1,8 +1,10 @@
+import { STAFF } from "./staff";
 import type { Article, Group, Panel, Person, PlannedWork, System } from "../types";
 
 // The made-up company everyone in the simulator works for: its people,
 // systems and how-to articles. Tickets add their own people and systems on top.
 export const PEOPLE: Record<string, Person> = {
+  ...STAFF,
   alex: {
     name: "Alex Rivera",
     job: "Store manager",

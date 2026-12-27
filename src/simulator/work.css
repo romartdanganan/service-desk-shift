@@ -229,6 +229,42 @@
 
 /* ---------- Directory ---------- */
 
+.sim .tool > .job {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin: 0 24px 12px;
+  padding: 16px 20px;
+  border-radius: 8px;
+  background: var(--wash);
+}
+.sim .job > :first-child {
+  flex: 1 1 22rem;
+  max-width: 44rem;
+}
+.sim .job b {
+  font-weight: 600;
+}
+.sim .job ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin-top: 10px;
+  font-size: var(--small);
+}
+.sim .job li::before {
+  content: "○ ";
+}
+.sim .job li[data-done="true"] {
+  color: var(--soft);
+}
+.sim .job li[data-done="true"]::before {
+  content: "✓ ";
+}
+
 .sim .side .new-user {
   margin-bottom: 4px;
   font-weight: 600;
