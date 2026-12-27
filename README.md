@@ -28,6 +28,9 @@ The home page is a pretend work computer with nine tools:
 - **Never lost.** Each step says why it matters, "Show me how" says exactly where to go, and IT words can be tapped to see what they mean.
 - **Mistakes teach.** Skipping approval or a test is allowed, and comes up in the review at the end.
 
+- **Your desk.** Each ticket you solve pays into a desk budget. Some things you can buy change how you work (a second screen keeps the conversation in view), some are a cat. People you help leave notes on your wall.
+- **Lights on.** A game for learning commands: follow three faults through a dark building, where each command's output is the clue for the next and every one you work out turns on a window.
+
 **Display** in the top corner of every page has seven themes (including high contrast, and gentler choices than plain white or black), three text sizes, an easier-to-read font and a less-movement setting. Choices are remembered in the browser. Colours live in `app/themes.css`, so a new theme is one block of colours.
 
 It runs entirely in the browser. A ticket is plain data (`src/simulator/data/`) that one engine plays, so a new ticket needs no new code, and a test plays every ticket from start to finish.

@@ -18,8 +18,9 @@ import {
   take,
   wasClean,
 } from "../../engine";
+import { budget } from "../../desk";
 import { clock, duration } from "../../format";
-import { recordScore, setGame, update, updateLater, useSimulator } from "../../store";
+import { go, recordScore, setGame, update, updateLater, useSimulator } from "../../store";
 import type { Channel, Level, Role, State } from "../../types";
 import { FACTS, PRIORITY, TEAM, currentTicket, firstName, fixBy, getTicket, personById, ticketsFor } from "../../world";
 import { Explain } from "../explain";
@@ -376,7 +377,7 @@ function ResolveForm({ state }: ToolProps) {
           const progress = progressOf(draft)!;
           return progress.status === "done" ? wasClean(progress) : null;
         });
-        if (typeof result === "boolean" && state.role === "calls") recordScore(ticket.id, result);
+        if (typeof result === "boolean") recordScore(ticket.id, result);
       }}
     >
       <h3>What will you tell {firstName(ticket.reporter)}?</h3>
@@ -446,8 +447,25 @@ function Review({ state }: ToolProps) {
         ))}
       </dl>
       {ticket.writingPrompt && <ReplyPractice ticket={ticket.id} prompt={ticket.writingPrompt} />}
+      <Paid ticket={ticket.id} />
       <NextButtons state={state} />
     </div>
+  );
+}
+
+function Paid({ ticket }: { ticket: string }) {
+  const { paid, scores, desk } = useSimulator();
+  if (paid?.ticket !== ticket || !paid.amount) return null;
+  return (
+    <p className="paid">
+      <span>
+        <b>+${paid.amount} for your desk.</b> You have ${budget(scores, desk)} to spend.
+        {scores[ticket] === "clean" && ` ${firstName(getTicket(ticket).reporter)} left you a note, too.`}
+      </span>
+      <button type="button" className="link" onClick={() => go("desk")}>
+        See your desk
+      </button>
+    </p>
   );
 }
 

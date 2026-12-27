@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { availableLines } from "../../conversation";
 import { chatKey, helloBack, progressOf, say, sayHello } from "../../engine";
-import { update, updateLater } from "../../store";
+import { replyDelay, update, updateLater } from "../../store";
 import type { State } from "../../types";
 import { currentTicket, firstName, personById } from "../../world";
 import { Explain } from "../explain";
@@ -14,7 +14,7 @@ function speak(state: State, person: string, typed: string, line?: number) {
     draft.notice = null;
     return say(draft, person, typed, line);
   });
-  if (reply) updateLater("talk", 850, reply);
+  if (reply) updateLater("talk", replyDelay(), reply);
 }
 
 export function Phone({ state }: ToolProps) {
@@ -99,7 +99,7 @@ export function Phone({ state }: ToolProps) {
               className="btn"
               onClick={() => {
                 update(sayHello);
-                updateLater("talk", 800, helloBack);
+                updateLater("talk", replyDelay(), helloBack);
               }}
             >
               Say hello

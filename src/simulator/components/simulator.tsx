@@ -4,13 +4,15 @@ import { useEffect, useRef } from "react";
 import { DisplayMenu } from "@/src/components/display-menu";
 import { answer, callerExplains, currentStep, openTool } from "../engine";
 import { clock } from "../format";
-import { pauseGame, update, updateLater, useSimulator } from "../store";
+import { pauseGame, replyDelay, update, updateLater, useSimulator } from "../store";
 import type { State } from "../types";
 import { TEAM, TOOLS, getTicket, personById } from "../world";
 import { AlexDesk } from "./alex-desk";
+import { DeskPage } from "./desk";
 import { Guide } from "./guide";
 import { Home } from "./home";
 import { ToolIcon } from "./icons";
+import { LightsOn } from "./lights-on";
 import type { ToolProps } from "./parts";
 import { Directory } from "./tools/directory";
 import { KnowledgeBase } from "./tools/knowledge";
@@ -20,9 +22,11 @@ import { Phone } from "./tools/phone";
 import { Terminal } from "./tools/terminal";
 import { Tickets } from "./tools/tickets";
 import "../simulator.css";
+import "../desk.css";
 
 export function Simulator() {
-  const { game } = useSimulator();
+  const { game, place } = useSimulator();
+  if (place) return <div className="sim">{place === "desk" ? <DeskPage /> : <LightsOn />}</div>;
   if (!game) {
     return (
       <div className="sim">
@@ -170,7 +174,7 @@ function ToolBar({ state }: ToolProps) {
 }
 
 function pickUp() {
-  if (update((draft: State) => answer(draft))) updateLater("talk", 900, callerExplains);
+  if (update((draft: State) => answer(draft))) updateLater("talk", replyDelay(), callerExplains);
 }
 
 function Incoming({ id }: { id: string }) {

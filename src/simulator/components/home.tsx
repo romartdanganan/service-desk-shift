@@ -3,11 +3,14 @@
 import Link from "next/link";
 import { DisplayMenu } from "@/src/components/display-menu";
 import { PRACTICE_CALLS } from "../data/practice-calls";
+import { FLOORS, LIGHTS } from "../data/lights-on";
+import { budget } from "../desk";
 import { newState } from "../engine";
 import { clock } from "../format";
-import { resumeGame, setGame, useSimulator } from "../store";
+import { go, resumeGame, setGame, useSimulator } from "../store";
 import type { Role, State } from "../types";
 import { TEAM, ticketsFor } from "../world";
+import { DeskPicture } from "./desk-picture";
 
 const PEOPLE: { role: Role | "alex"; about: string }[] = [
   { role: "jordan", about: "First line. Hear about every problem first." },
@@ -21,7 +24,8 @@ const nameOf = (role: State["role"]) =>
   role === "calls" ? "Practice calls" : role === "alex" ? "Alex Rivera" : TEAM[role].name;
 
 export function Home() {
-  const { scores, paused } = useSimulator();
+  const { scores, paused, desk } = useSimulator();
+  const lit = LIGHTS.filter((light) => desk.lit[light.id] === "own").length;
   const solved = PRACTICE_CALLS.filter((call) => scores[call.id]).length;
   return (
     <main className="home">
@@ -36,6 +40,15 @@ export function Home() {
         The phone rings, tickets come in, and the tools are in front of you. Find out what’s wrong and fix it. A guide
         tells you what each tool is for, and what to do next.
       </p>
+
+      <button type="button" className="your-desk" onClick={() => go("desk")}>
+        <DeskPicture desk={desk} scores={scores} />
+        <span>
+          <b>Your desk</b>
+          <span>Solve tickets, earn money, and make it yours.</span>
+          <small>${budget(scores, desk)} to spend</small>
+        </span>
+      </button>
 
       {paused && (
         <>
@@ -52,7 +65,7 @@ export function Home() {
         </>
       )}
 
-      <h2>Start with one call</h2>
+      <h2>Start small</h2>
       <ul className="people">
         <li>
           <button type="button" onClick={() => setGame(newState("calls"))}>
@@ -61,6 +74,15 @@ export function Home() {
               {PRACTICE_CALLS.length} short problems by phone, email and chat. Pick any, or take five in a row.
             </span>
             <small>{solved ? `${solved} of ${PRACTICE_CALLS.length} solved` : "New to IT? Start here"}</small>
+          </button>
+        </li>
+        <li>
+          <button type="button" onClick={() => go("lights")}>
+            <b>Lights on</b>
+            <span>
+              A game for learning commands. Follow {FLOORS.length} faults through a dark building, one window at a time.
+            </span>
+            <small>{lit ? `${lit} of ${LIGHTS.length} lit` : "Never typed one? Start here"}</small>
           </button>
         </li>
       </ul>
