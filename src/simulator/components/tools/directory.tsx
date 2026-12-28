@@ -10,9 +10,12 @@ import {
   deleteUser,
   groupNames,
   isInGroup,
+  jobTodo,
+  nextJob,
   progressOf,
   removeFromGroup,
   saveRecoveryEmail,
+  turnAway,
 } from "../../engine";
 import { update } from "../../store";
 import type { State } from "../../types";
@@ -23,6 +26,8 @@ import { Actions, PinButton, SideList, showChosen, type ToolProps } from "../par
 export function Directory({ state }: ToolProps) {
   const [search, setSearch] = useState("");
   const [adding, setAdding] = useState(false);
+  // While you're on a ticket, the ticket comes first.
+  const free = !state.current || progressOf(state)?.status === "done";
   if (state.group) return <GroupPage state={state} name={state.group} />;
   const people = peopleIn(state);
   const matches = Object.entries(people).filter(([, person]) =>
@@ -37,13 +42,20 @@ export function Directory({ state }: ToolProps) {
       heading(a).localeCompare(heading(b)) ||
       one.name.localeCompare(two.name),
   );
+  const status = (id: string) => {
+    const account = accountOf(state, id);
+    return account.disabled ? "Disabled" : account.locked ? "Locked" : undefined;
+  };
   return (
+    <>
+    {free && <AccountJobs state={state} />}
     <div className="columns">
       <SideList
         items={matches.map(([id, person]) => ({
           id,
           title: person.name,
           heading: heading(id),
+          detail: status(id),
           chosen: id === state.person && !adding,
         }))}
         onChoose={(id) => {
@@ -79,7 +91,62 @@ export function Directory({ state }: ToolProps) {
       ) : state.person && people[state.person] ? (
         <Account key={state.person} state={state} id={state.person} />
       ) : (
-        <div className="pad soft">Choose someone to see their account.</div>
+        <div className="pad soft">Choose someone to see their account. You can change anyone’s, whenever you like.</div>
+      )}
+    </div>
+    </>
+  );
+}
+
+/** Someone to help, whenever you want one. */
+function AccountJobs({ state }: { state: State }) {
+  const { job } = state;
+  const done = state.jobsDone.length;
+  if (!job) {
+    return (
+      <div className="job">
+        <p>
+          <b>Practise on real requests.</b> Forgotten passwords, locked accounts, new starters and leavers. They never
+          run out.
+        </p>
+        <button type="button" className="btn" onClick={() => update((draft) => nextJob(draft))}>
+          {done ? "Next job" : "Give me a job"}
+        </button>
+      </div>
+    );
+  }
+  if (job.finished) {
+    return (
+      <div className="job" role="status">
+        <p>
+          <b>{job.finished}</b> <span className="soft">{done === 1 ? "1 job done" : `${done} jobs done`}</span>
+        </p>
+        <button type="button" className="btn" onClick={() => update((draft) => nextJob(draft))}>
+          Next job
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div className="job">
+      <div>
+        <p className="soft small">
+          {job.how}, {job.from}
+        </p>
+        <p>{job.words}</p>
+        <ul>
+          {jobTodo(state).map(({ text, done }) => (
+            <li key={text} data-done={done}>
+              {done && <span className="hidden-label">Done: </span>}
+              {text}
+            </li>
+          ))}
+        </ul>
+      </div>
+      {job.number && (
+        <button type="button" className="btn quiet" onClick={() => update(turnAway)}>
+          It isn’t them. Say no
+        </button>
       )}
     </div>
   );

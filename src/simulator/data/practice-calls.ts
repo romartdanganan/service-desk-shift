@@ -1,3 +1,4 @@
+import { COMMAND_CALLS } from "./command-calls";
 import type { Row, State, Ticket, TicketState } from "../types";
 
 const replies = (ip: string) => `Reply from ${ip}: bytes=32 time=2ms TTL=126\n`.repeat(4).trimEnd();
@@ -3482,4 +3483,5 @@ export const PRACTICE_CALLS: Ticket[] = [
     realTools: "It’s the same command on any Windows PC. In File Explorer it’s called ‘Map network drive’.",
     writingPrompt: "Tell Remy the files were never in danger, then what happened.",
   },
+  ...COMMAND_CALLS,
 ];

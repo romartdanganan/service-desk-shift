@@ -1,5 +1,5 @@
 import { live } from "./conditions";
-import { addToGroup, progressOf, spend } from "./engine";
+import { addToGroup, changeAccount, progressOf, spend } from "./engine";
 import type { State } from "./types";
 import {
   GROUPS,
@@ -125,11 +125,19 @@ const OWN_COMPUTER: Record<string, Result> = {
   ver: result("Microsoft Windows [Version 10.0.26100]"),
 };
 
-function netUser(state: State, login: string | undefined): Result {
+function netUser(state: State, login: string | undefined, text: string): Result {
   const people = peopleIn(state);
   const id = Object.keys(people).find((key) => loginName(people[key]) === login);
   if (!id) {
     return result("The user name could not be found.", "Names look like alex.rivera, and the command ends with /domain.");
+  }
+  // The same jobs as Directory's buttons, typed.
+  const change = /\/active:yes/.test(text)
+    ? accountOf(state, id).disabled ? "enable" : "unlock"
+    : /\/active:no/.test(text) ? "disable" : / \*( |$)/.test(text) ? "reset" : null;
+  if (change) {
+    changeAccount(state, id, change);
+    return result("The command completed successfully.", "That’s the same as pressing the button in Directory.");
   }
   spend(state, 1);
   return result(
@@ -211,7 +219,7 @@ export function runCommand(state: State, typed: string, remote: boolean): Result
   const own = text.replace(/^ipconfig\//, "ipconfig /").replace(/^gpupdate \/force$/, "gpupdate");
   if (Object.hasOwn(OWN_COMPUTER, own)) return OWN_COMPUTER[own];
   if (name === "curl") return curl(state, text);
-  if (name === "net" && second === "user") return netUser(state, third);
+  if (name === "net" && second === "user") return netUser(state, third, text);
   if (name === "net" && second === "group") return netGroup(state, text);
   if (name === "ipconfig") {
     return result(

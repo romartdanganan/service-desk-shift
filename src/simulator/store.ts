@@ -1,9 +1,9 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import type { Lit } from "./data/lights-on";
-import { newState } from "./engine";
-import { light } from "./lights";
+import type { Practised } from "./data/situations";
+import { newState, nextJob } from "./engine";
+import type { Found } from "./hands";
 import type { MailState, Role, State } from "./types";
 
 // Where the running game lives. It's kept in this browser tab only, so a
@@ -12,7 +12,8 @@ import type { MailState, Role, State } from "./types";
 const GAME_KEY = "desk-game-3";
 const PAUSED_KEY = "desk-paused-3";
 const SCORES_KEY = "desk-calls-solved";
-const LIGHTS_KEY = "desk-lights";
+const PROMPT_KEY = "desk-prompt";
+const HANDS_KEY = "desk-hands";
 const MAIL_KEY = "desk-mail";
 
 export type Scores = Record<string, "solved" | "clean">;
@@ -20,13 +21,15 @@ type Snapshot = {
   game: State | null;
   paused: State | null;
   scores: Scores;
-  lit: Lit;
+  practised: Practised;
+  /** Which faults you've found and fixed by hand, for each job. */
+  found: Found;
   mail: MailState;
-  /** Lights on is a page of its own, outside the work computer. */
-  playingLights: boolean;
+  /** Practice pages of their own, outside the work computer. */
+  page: "prompt" | "hands" | null;
 };
 
-const EMPTY: Snapshot = { game: null, paused: null, scores: {}, lit: {}, mail: {}, playingLights: false };
+const EMPTY: Snapshot = { game: null, paused: null, scores: {}, practised: {}, found: {}, mail: {}, page: null };
 let snapshot = EMPTY;
 let loaded = false;
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -57,17 +60,22 @@ function publish(next: Snapshot) {
   listeners.forEach((listener) => listener());
 }
 
+/** A game saved before an update may be missing whatever the update added. */
+const upToDate = (saved: State): State => ({ ...newState(saved.role), ...saved, waiting: null });
+
 function getSnapshot(): Snapshot {
   if (!loaded) {
     loaded = true;
     const game = read<State | null>(session, GAME_KEY, null);
+    const paused = read<State | null>(session, PAUSED_KEY, null);
     snapshot = {
-      game: game && { ...game, waiting: null },
-      paused: read<State | null>(session, PAUSED_KEY, null),
+      game: game && upToDate(game),
+      paused: paused && upToDate(paused),
       scores: read<Scores>(local, SCORES_KEY, {}),
-      lit: read<Lit>(local, LIGHTS_KEY, {}),
+      practised: read<Practised>(local, PROMPT_KEY, {}),
+      found: read<Found>(local, HANDS_KEY, {}),
       mail: read<MailState>(local, MAIL_KEY, {}),
-      playingLights: false,
+      page: null,
     };
   }
   return snapshot;
@@ -128,15 +136,34 @@ export function recordScore(id: string, clean: boolean) {
   write(local, SCORES_KEY, scores);
 }
 
-export function playLights(playingLights: boolean) {
-  publish({ ...snapshot, playingLights });
+export function openPage(page: Snapshot["page"]) {
+  publish({ ...snapshot, page });
   window.scrollTo({ top: 0 });
 }
 
-export function turnOn(id: string, shown: boolean) {
-  const lit = light(snapshot.lit, id, shown);
-  publish({ ...snapshot, lit });
-  write(local, LIGHTS_KEY, lit);
+/** Straight into Directory, with someone waiting. */
+export function beginAccountJobs() {
+  begin("calls");
+  update((draft) => {
+    draft.tool = "directory";
+    nextJob(draft);
+  });
+}
+
+/** Getting it yourself always counts, and looking later never takes that away. */
+export function recordPractice(id: string, looked: boolean) {
+  const practised: Practised = {
+    ...snapshot.practised,
+    [id]: looked && snapshot.practised[id] !== "own" ? "shown" : "own",
+  };
+  publish({ ...snapshot, practised });
+  write(local, PROMPT_KEY, practised);
+}
+
+export function recordFound(job: string, fault: string) {
+  const found: Found = { ...snapshot.found, [job]: [...new Set([...(snapshot.found[job] ?? []), fault])] };
+  publish({ ...snapshot, found });
+  write(local, HANDS_KEY, found);
 }
 
 function subscribe(listener: () => void) {

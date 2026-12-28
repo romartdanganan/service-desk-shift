@@ -11,7 +11,8 @@ import { AlexDesk } from "./alex-desk";
 import { Guide } from "./guide";
 import { Home } from "./home";
 import { ToolIcon } from "./icons";
-import { LightsOn } from "./lights-on";
+import { CommandPrompt } from "./command-prompt";
+import { HandsOn } from "./hands-on";
 import type { ToolProps } from "./parts";
 import { Directory } from "./tools/directory";
 import { KnowledgeBase } from "./tools/knowledge";
@@ -22,15 +23,15 @@ import { Phone } from "./tools/phone";
 import { Terminal } from "./tools/terminal";
 import { Tickets } from "./tools/tickets";
 import "../simulator.css";
-import "../lights.css";
+import "../practice.css";
 import "../work.css";
 
 export function Simulator() {
-  const { game, playingLights } = useSimulator();
-  if (playingLights) {
+  const { game, page } = useSimulator();
+  if (page) {
     return (
       <div className="sim">
-        <LightsOn />
+        {page === "prompt" ? <CommandPrompt /> : <HandsOn />}
       </div>
     );
   }

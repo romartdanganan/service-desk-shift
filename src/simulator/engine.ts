@@ -1,5 +1,6 @@
 import { holds, live, newTicketState, factsIn } from "./conditions";
 import { understand } from "./conversation";
+import { DOES, makeJob } from "./data/account-jobs";
 import { MAIL } from "./data/mail";
 import type { Action, DirectoryJob, MailState, Requirement, Role, SettingsForm, State, Step, Ticket, TicketState, Tool } from "./types";
 import { runCommand } from "./terminal";
@@ -40,6 +41,8 @@ export function newState(role: Role | "alex", mail: MailState = {}): State {
     accounts: {},
     created: {},
     mail,
+    job: null,
+    jobsDone: [],
     message: null,
     chats: {},
     restored: {},
@@ -399,9 +402,11 @@ export function checkIdentity(state: State, person: string, typed: string) {
   if (!typed.trim()) {
     state.identityResult = { person, text: "Type the number they gave you." };
   } else if (typed.trim() !== staffNumber) {
+    if (state.job?.person === person && typed.trim() === state.job.number) state.job.checked = true;
     state.identityResult = { person, text: "That doesn’t match. Check the number they gave you." };
   } else {
     state.identityResult = { person, text: `It matches. You’re talking to ${name}.` };
+    if (state.job?.person === person && staffNumber === state.job.number) state.job.checked = true;
     if (person === currentTicket(state)?.reporter) {
       progressOf(state)!.flags.verified = true;
       record(state, `Checked ${name}’s identity.`);
@@ -437,6 +442,11 @@ export function addToGroup(state: State, person: string, group: string) {
     return settle(state);
   }
   if (state.current && mustAssignFirst(state)) return;
+  if (!state.current) {
+    state.groups[person] = [...groupsOf(state, person), group];
+    spend(state, 1);
+    return nobodyAsked(state, person);
+  }
   state.groups[person] = [...groupsOf(state, person), group];
   state.addedGroups.push(`${person}:${group}`);
   spend(state, 3);
@@ -478,7 +488,12 @@ function openTasks(state: State) {
   const progress = progressOf(state);
   const ticket = progress?.status === "done" ? [] : (currentTicket(state)?.directory ?? []);
   const mail = MAIL.filter(({ id, scam, task }) => task && !scam && !/right|wrong/.test(state.mail[id] ?? ""));
-  return [...ticket, ...mail.map(({ task }) => task!)];
+  const job = openJob(state);
+  return [
+    ...ticket,
+    ...mail.map(({ task }) => task!),
+    ...(job ? [{ person: job.person, does: DOES[job.kind], groups: [...(job.add ?? []), ...(job.remove ?? [])] }] : []),
+  ];
 }
 
 const asked = (state: State, person: string, job: DirectoryJob, group?: string) =>
@@ -499,6 +514,10 @@ function fellFor(state: State, person: string, job: DirectoryJob): boolean {
 }
 
 function nobodyAsked(state: State, person: string) {
+  // With no ticket open you're practising, so nothing is wrong. It's still worth knowing.
+  if (!state.current) {
+    return notify(state, "Saved.", `You changed ${nameOf(state, person)}’s account. Nobody asked for it, which is fine for practice. At work, write down who asked and why.`);
+  }
   learn(state, "You changed an account that nobody asked you to change. Every change needs a reason you can point to.");
   notify(state, "Morgan", `I can see a change to ${nameOf(state, person)}’s account. Who asked for that? There should always be a ticket or an email.`);
 }
@@ -519,6 +538,79 @@ function settle(state: State) {
     state.mail[id] = "right";
     if (task.thanks) notify(state, from, task.thanks);
   }
+  const job = openJob(state);
+  if (job && job.kind !== "stranger" && jobTodo(state).every(({ done, optional }) => done || optional)) {
+    finishJob(
+      state,
+      job.rushed
+        ? `That’s sorted, but you never checked it was really ${nameOf(state, job.person)}. Check the staff number first, every time.`
+        : "All done, just as they asked.",
+    );
+  }
+}
+
+/* ---------- account jobs ---------- */
+
+export const openJob = (state: State) => (state.job && !state.job.finished ? state.job : null);
+
+export function nextJob(state: State, random = Math.random) {
+  const job = makeJob(state.jobsDone.length, state.jobsDone, random);
+  state.job = job;
+  // Set the scene: put the account in the state they're ringing about.
+  const { person } = job;
+  delete state.groups[person];
+  if (job.kind === "unlock") state.accounts[person] = { locked: true };
+  else if (job.kind === "back") state.accounts[person] = { disabled: true };
+  else if (job.kind === "starter") {
+    delete state.created[person];
+    delete state.accounts[person];
+  } else state.accounts[person] = {};
+  Object.assign(state, { person: null, group: null, identityResult: null, notice: null } satisfies Partial<State>);
+}
+
+/** What the job still needs, worked out from the account itself. */
+export function jobTodo(state: State): { text: string; done: boolean; optional?: boolean }[] {
+  const job = state.job!;
+  const account = accountOf(state, job.person);
+  const groups = groupsOf(state, job.person);
+  const made = state.created[job.person];
+  const { starter } = job;
+  return [
+    ...(job.number ? [{ text: "Check their staff number", done: Boolean(job.checked), optional: true }] : []),
+    ...(job.kind === "unlock" ? [{ text: "Unlock the account", done: !account.locked }] : []),
+    ...(job.kind === "reset" || job.kind === "stranger" ? [{ text: "Reset the password", done: Boolean(account.reset) }] : []),
+    ...(job.kind === "leaver" ? [{ text: "Disable the account", done: Boolean(account.disabled) }] : []),
+    ...(job.kind === "back" ? [{ text: "Enable the account", done: !account.disabled }] : []),
+    ...(starter
+      ? [
+          { text: "Make the account, spelled correctly", done: Boolean(made) },
+          { text: `Put them in ${starter.department}`, done: made?.department === starter.department },
+        ]
+      : []),
+    ...(job.add ?? []).map((name) => ({ text: `Add ${name}`, done: groups.includes(name) })),
+    ...(job.remove ?? []).map((name) => ({ text: `Remove ${name}`, done: !groups.includes(name) })),
+  ];
+}
+
+function finishJob(state: State, text: string) {
+  state.job!.finished = text;
+  state.jobsDone.push(state.job!.person);
+}
+
+/** Says no to whoever is asking. Right for someone who isn't who they say. */
+export function turnAway(state: State) {
+  const job = openJob(state)!;
+  spend(state, 1);
+  if (job.kind !== "stranger") {
+    return notify(state, "Hold on.", job.checked ? "Their number matched, so it’s really them. They need your help." : "You haven’t checked their number yet. It might really be them.");
+  }
+  const name = nameOf(state, job.person);
+  finishJob(
+    state,
+    job.checked
+      ? `Well done. That wasn’t ${name}. The number didn’t match, so nobody got in. At work, tell Security someone tried.`
+      : `You were right, that wasn’t ${name}. Next time check the number, so you know instead of guessing.`,
+  );
 }
 
 export function changeAccount(state: State, person: string, job: "unlock" | "reset" | "disable" | "enable") {
@@ -531,7 +623,16 @@ export function changeAccount(state: State, person: string, job: "unlock" | "res
     ...state.accounts[person],
     ...{ unlock: { locked: false }, reset: { reset: true }, disable: { disabled: true }, enable: { disabled: false } }[job],
   };
-  if (job === "enable") return notify(state, "Enabled.", `${name} can sign in again.`);
+  if (openJob(state)?.person === person && state.job!.number && (job === "reset" || job === "unlock")) {
+    if (state.job!.kind === "stranger") {
+      return finishJob(state, `That wasn’t ${name}, and now a stranger can get into the account. The staff number they gave didn’t match. Check it before you change anything.`);
+    }
+    if (!state.job!.checked) state.job!.rushed = true;
+  }
+  if (job === "enable") {
+    notify(state, "Enabled.", `${name} can sign in again.`);
+    return settle(state);
+  }
   if (fellFor(state, person, job)) return;
   if (!asked(state, person, job)) return nobodyAsked(state, person);
   const done = {
@@ -582,7 +683,9 @@ export function createUser(state: State, user: NewUser): string | null {
     settle(state);
   } else {
     learn(state, "You made an account nobody asked for. Unused accounts are an easy way in.");
-    notify(state, "Morgan", `Who is ${name}? Check the spelling, and only make accounts someone has asked for.`);
+    const text = `Who is ${name}? Check the spelling, and only make accounts someone has asked for.`;
+    if (state.current || openJob(state)?.starter) notify(state, "Morgan", text);
+    else notify(state, "Created.", `${name} has an account. Now add the groups they need.`);
   }
   return login;
 }
@@ -719,8 +822,8 @@ export const wasClean = (progress: TicketState) => !progress.lessons.length && !
 /* ---------- practice calls ---------- */
 
 export function startCall(state: State, id: string) {
-  const { shift } = state;
-  Object.assign(state, newState("calls", state.mail), { shift });
+  const { shift, jobsDone } = state;
+  Object.assign(state, newState("calls", state.mail), { shift, jobsDone });
   state.tickets[id] = newTicketState();
   state.ringing = id;
 }

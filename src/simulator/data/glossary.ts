@@ -136,4 +136,19 @@ export const GLOSSARY: Record<string, { term: string; meaning: string }> = {
     term: "Escalate",
     meaning: "Pass a ticket up to someone with more access or deeper knowledge.",
   },
+  "patch panel": {
+    term: "Patch panel",
+    meaning: "A row of numbered ports in a network cupboard. Each one is the other end of a socket in a wall somewhere.",
+  },
+  "print spooler": {
+    term: "Print spooler",
+    meaning: "The part of Windows that holds what you print in a queue, and passes it to the printer.",
+  },
+  "memory stick": {
+    term: "Memory stick",
+    meaning: "A small board that holds what a computer is working on right now. Also called RAM. It isn’t where your files are kept.",
+  },
+  DHCP: { term: "DHCP", meaning: "How a network hands out addresses, so every computer gets its own without anyone typing it in." },
+  DNS: { term: "DNS", meaning: "The network’s address book. It turns a name you can read into the number computers use." },
+  "Group Policy": { term: "Group Policy", meaning: "How IT sends the same settings to lots of Windows computers at once." },
 };

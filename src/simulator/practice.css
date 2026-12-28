@@ -1,0 +1,410 @@
+/*
+ * The practice pages: Command prompt and Hands on. Scoped under .sim, like
+ * simulator.css. Only the drawings keep their own colours in every theme.
+ */
+
+.sim h1:focus {
+  outline: none;
+}
+.sim .practice .practice-title {
+  max-width: none;
+  margin-bottom: 16px;
+  font-size: clamp(1.625rem, 4vw, 2.25rem);
+}
+.sim .practice .people li:first-child {
+  border: 0;
+}
+.sim .caller {
+  max-width: 44rem;
+}
+.sim .caller b,
+.sim .why > p b {
+  font-weight: 600;
+}
+.sim .caller p + p {
+  margin-top: 8px;
+}
+
+/* ---------- Command prompt ---------- */
+
+.sim .practice-terminal {
+  grid-template-columns: minmax(0, 1fr);
+  height: clamp(20rem, 100dvh - 30rem, 34rem);
+  margin-top: 24px;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.sim .practice-terminal .terminal-screen {
+  height: 100%;
+}
+.sim .helper {
+  margin-top: 20px;
+}
+.sim .helper h2,
+.sim .why h2 {
+  margin: 0 0 6px;
+}
+.sim .helper code {
+  font: 500 1rem var(--font-mono);
+}
+.sim .why {
+  margin-top: 24px;
+}
+.sim .why h2 {
+  margin-top: 20px;
+}
+.sim .why-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.sim .why-options .btn {
+  text-align: left;
+}
+.sim .why .bullets {
+  margin-top: 12px;
+}
+.sim .commands {
+  margin-top: 24px;
+}
+.sim .commands dl {
+  columns: 2;
+  gap: 32px;
+  margin-top: 8px;
+}
+.sim .commands dl div {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr);
+  padding: 4px 0;
+  break-inside: avoid;
+}
+.sim .commands dt {
+  font: 500 0.9375rem/1.6 var(--font-mono);
+}
+.sim .commands dd {
+  color: var(--soft);
+}
+
+/* ---------- Hands on ---------- */
+
+.sim .home.hands {
+  width: min(100% - 40px, 1360px);
+  padding-top: 20px;
+}
+.sim .hands .home-top {
+  margin-bottom: 8px;
+}
+.sim .bench {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 20rem;
+  gap: 32px;
+}
+.sim .places {
+  margin-bottom: 12px;
+  padding: 0;
+}
+.sim .scene {
+  overflow-x: auto;
+  border-radius: 10px;
+}
+.sim .scene svg {
+  display: block;
+  width: 100%;
+  min-width: 800px;
+  user-select: none;
+}
+.sim .scene text {
+  fill: #fff;
+  font: 500 14px var(--font-sans);
+  pointer-events: none;
+}
+.sim .scene .plug text,
+.sim .scene .socket[data-dark] text {
+  fill: #14181d;
+}
+.sim .scene .plug .mark,
+.sim .scene .mark {
+  fill: #fff;
+  font-weight: 700;
+}
+.sim .scene .glass {
+  font-size: 17px;
+}
+.sim .scene .device,
+.sim .scene .plug,
+.sim .scene .socket[data-target="true"] {
+  cursor: pointer;
+}
+.sim .scene .plug {
+  cursor: grab;
+  touch-action: none;
+}
+.sim .scene :focus {
+  outline: none;
+}
+.sim .scene .device[data-picked="true"] .frame,
+.sim .scene .device:focus-visible .frame {
+  stroke: #f2b632;
+  stroke-width: 4;
+}
+.sim .scene .plug .body {
+  stroke: #14181d;
+  stroke-width: 1.5;
+}
+.sim .scene .plug:hover .body {
+  stroke: #fff;
+  stroke-width: 3;
+}
+.sim .scene .plug[aria-pressed="true"] .body,
+.sim .scene .plug:focus-visible .body {
+  stroke: #f2b632;
+  stroke-width: 4;
+}
+.sim .scene .hole {
+  fill: #0d0f12;
+  stroke: #9aa0a8;
+  stroke-width: 1.5;
+}
+.sim .scene .socket[data-target="true"] .hole {
+  fill: #f2b632;
+  stroke: #fff;
+  stroke-width: 3;
+}
+.sim .scene .socket:focus-visible .hole {
+  stroke: #d5152e;
+  stroke-width: 5;
+}
+.sim .scene .cable {
+  pointer-events: none;
+}
+.sim .scene .cable > path {
+  fill: none;
+  stroke-width: 7;
+  stroke-linecap: round;
+}
+.sim .scene .cable > .casing {
+  stroke: #14181d;
+  stroke-width: 10;
+}
+.sim .scene .cable[data-chosen="true"] > .casing {
+  stroke: #f2b632;
+  stroke-width: 14;
+}
+
+.sim .stores {
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  gap: 24px;
+  margin-top: 16px;
+}
+.sim .stores section {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: flex-start;
+  gap: 8px;
+}
+.sim .stores h2,
+.sim .chosen h2 {
+  width: 100%;
+  margin: 0;
+  font-size: 1rem;
+}
+.sim .happened {
+  margin-top: 20px;
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: var(--wash);
+}
+.sim .chosen {
+  margin-top: 20px;
+}
+.sim .chosen .bar {
+  margin-top: 10px;
+}
+.sim .bench-side > .bar {
+  margin-top: 24px;
+}
+.sim .bench-side .why {
+  margin-top: 0;
+}
+.sim .next-step {
+  margin-top: 20px;
+  padding: 14px 16px;
+  border: 3px solid #f2b632;
+  border-radius: 8px;
+}
+.sim .next-step h2 {
+  margin: 0 0 4px;
+  font-size: 1rem;
+}
+.sim .next-step .by-tapping {
+  display: none;
+}
+.sim .bench .link {
+  margin-top: 16px;
+}
+.sim .bench .places [data-next="true"] {
+  border-radius: 4px;
+}
+.sim .bench [data-next="true"] {
+  box-shadow: 0 0 0 4px #f2b632;
+}
+.sim .scene .pointer {
+  pointer-events: none;
+}
+.sim .scene .pointer rect,
+.sim .scene .pointer .way {
+  fill: none;
+  stroke: #f2b632;
+  stroke-width: 6;
+  filter: drop-shadow(0 0 1.5px #14181d);
+}
+.sim .scene .pointer .way {
+  stroke-dasharray: 14 10;
+}
+.sim .scene .pointer .tip {
+  fill: #f2b632;
+  stroke: #14181d;
+}
+
+/* The two ways in, on the start page. */
+.sim .starts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 16px;
+}
+.sim .starts li {
+  display: grid;
+}
+.sim .starts button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  width: 100%;
+  padding: 20px;
+  border: 2px solid var(--foreground);
+  border-radius: 10px;
+  text-align: left;
+}
+.sim .starts button:hover {
+  background: var(--wash);
+}
+.sim .starts svg {
+  height: 56px;
+  margin-bottom: 6px;
+}
+.sim .starts b {
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+.sim .starts small {
+  margin-top: auto;
+  padding-top: 6px;
+  color: var(--soft);
+  font-size: 0.9375rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sim .scene .pointer rect {
+    animation: hands-pulse 1.3s ease-in-out infinite;
+  }
+  .sim .scene .pointer .way {
+    animation: hands-way 0.8s linear infinite;
+  }
+  .sim .fan {
+    animation: hands-fan 1.2s linear infinite;
+  }
+  .sim .beeps {
+    animation: hands-beep 0.9s steps(2, jump-none) infinite;
+  }
+}
+@keyframes hands-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+@keyframes hands-way {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+@keyframes hands-fan {
+  to {
+    rotate: 360deg;
+  }
+}
+@keyframes hands-beep {
+  to {
+    opacity: 0;
+  }
+}
+
+/* One column: what they want, the place, what happened, then the rest. */
+@media (max-width: 960px) {
+  .sim .bench {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .sim .bench > * {
+    display: contents;
+  }
+  .sim .bench .caller,
+  .sim .bench .why {
+    order: -4;
+  }
+  .sim .bench .places {
+    order: -3;
+    margin: 0;
+  }
+  .sim .bench .scene {
+    order: -2;
+    flex: none;
+  }
+  .sim .bench .next-step {
+    position: sticky;
+    top: 8px;
+    z-index: 1;
+    order: -3;
+    margin: 0;
+    background: var(--background);
+  }
+  .sim .next-step .by-tapping {
+    display: block;
+    margin-top: 4px;
+    font-weight: 600;
+  }
+  .sim .bench .happened,
+  .sim .bench .chosen {
+    order: -1;
+    margin: 0;
+  }
+  .sim .bench .bar,
+  .sim .bench .stores,
+  .sim .bench .link {
+    margin-top: 0;
+  }
+  .sim .bench .link {
+    align-self: flex-start;
+  }
+}
+@media (max-width: 620px) {
+  .sim .practice-terminal {
+    height: 22rem;
+  }
+  /* Real output comes in columns, so slide it sideways instead of wrapping it. */
+  .sim .practice-terminal pre {
+    overflow-x: auto;
+    white-space: pre;
+    font-size: 0.75rem;
+  }
+  .sim .commands dl {
+    columns: 1;
+  }
+  .sim .stores {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
