@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   PLUG_NAMES,
   fits,
@@ -14,6 +14,7 @@ import {
   type View,
   type World,
 } from "../hands";
+import type { Do } from "../hands-guide";
 
 /** What you've picked: one end of a cable, or a device to look at. */
 export type Picked = { thing: string; end: number } | { device: string } | null;
@@ -22,6 +23,8 @@ type Props = {
   world: World;
   view: View;
   picked: Picked;
+  /** What the guide wants you to do next, so the picture can point at it. */
+  next: Do | null;
   onPick: (picked: Picked) => void;
   onConnect: (thing: string, end: number, socket: string) => void;
   onDrop: (thing: string, end: number, x: number, y: number) => void;
@@ -31,13 +34,32 @@ const GREEN = "#35c46a";
 const OFF = "#5b6068";
 
 /** Drag a plug to a socket, or tap one and then the other. The Enter key works like a tap. */
-export function Scene({ world, view, picked, onPick, onConnect, onDrop }: Props) {
+export function Scene({ world, view, picked, next, onPick, onConnect, onDrop }: Props) {
   const svg = useRef<SVGSVGElement>(null);
   const [drag, setDrag] = useState<{ thing: string; end: number; x: number; y: number; moved: boolean } | null>(null);
   const held = drag?.moved ? drag : picked && "thing" in picked ? picked : null;
   const sockets = Object.entries(world.sockets).filter(([, socket]) => socket.view === view);
-  const things = Object.entries(world.things).filter(([, thing]) => thing.where === view);
+  // Anything lying loose goes on top, so you can always pick it up.
+  const isLoose = ({ ends }: Thing) => Number(ends.every(({ at }) => !at));
+  const things = Object.entries(world.things)
+    .filter(([, thing]) => thing.where === view)
+    .sort(([, a], [, b]) => isLoose(a) - isLoose(b));
   const devices = Object.entries(world.devices).filter(([, device]) => device.view === view);
+
+  const pointer = drag?.moved ? null : pointAt(world, view, next);
+  // Once you've picked the plug, its socket is what you need to see.
+  const holding = next !== null && "plug" in next && picked !== null && "thing" in picked && picked.thing === next.plug && picked.end === next.end;
+  const target = pointer && (holding ? pointer : (pointer.from ?? pointer));
+  const [targetX, targetY] = [target?.x ?? null, target?.y ?? null];
+  // On a phone only part of the picture shows, so bring the right part over.
+  useEffect(() => {
+    const box = svg.current?.parentElement;
+    if (!box || targetX === null || targetY === null || box.scrollWidth <= box.clientWidth) return;
+    box.scrollTo({ left: (targetX / 1000) * box.scrollWidth - box.clientWidth / 2, behavior: "smooth" });
+    // The guide stays at the top of the screen, so keep clear of that too.
+    const y = box.getBoundingClientRect().top + (targetY / 600) * box.scrollHeight;
+    if (y < 280 || y > window.innerHeight - 60) window.scrollBy({ top: y - Math.max(320, window.innerHeight * 0.55), behavior: "smooth" });
+  }, [targetX, targetY]);
 
   const point = (event: React.PointerEvent) => {
     const at = new DOMPoint(event.clientX, event.clientY).matrixTransform(svg.current!.getScreenCTM()!.inverse());
@@ -155,8 +177,52 @@ export function Scene({ world, view, picked, onPick, onConnect, onDrop }: Props)
             );
           }),
         )}
+        {pointer && <Pointer {...pointer} />}
       </svg>
     </div>
+  );
+}
+
+type Spot = { x: number; y: number; w: number; h: number };
+
+/** The part of the picture the next step is about. */
+function pointAt(world: World, view: View, next: Do | null): (Spot & { from?: Spot }) | null {
+  if (!next) return null;
+  const deviceId = "look" in next ? next.look : "press" in next ? next.press : "touch" in next ? next.touch : "swap" in next ? next.swap : null;
+  if (deviceId) {
+    const { x, y, w, h, view: at, kind } = world.devices[deviceId];
+    // The power strip is covered in plugs, so point at its switch.
+    if (kind === "strip") return at === view ? { x: x + w - 31, y: y + 22, w: 48, h: 42 } : null;
+    return at === view ? { x: x + w / 2, y: y + h / 2 + (kind === "screen" ? 7 : 0), w: w + 24, h: h + (kind === "screen" ? 66 : 24) } : null;
+  }
+  const plugSpot = (thing: string, end: number): Spot => {
+    const { type, at, x, y } = world.things[thing].ends[end];
+    if (type === "memory") return at ? { x, y, w: 56, h: 244 } : { x, y, w: 244, h: 56 };
+    return { x, y: y + (at === null || world.sockets[at].up ? -14 : 14), w: 52, h: 70 };
+  };
+  const thing = "plug" in next ? next.plug : "unplug" in next ? next.unplug : "push" in next ? next.push : "test" in next ? next.test : "faulty" in next ? next.faulty : null;
+  if (!thing || world.things[thing].where !== view) return null;
+  const from = plugSpot(thing, "end" in next ? next.end : 0);
+  if (!("into" in next)) return from;
+  const { x, y, type } = world.sockets[next.into];
+  return { x, y, w: 50, h: type === "memory" ? 236 : 40, from };
+}
+
+function Pointer({ x, y, w, h, from }: Spot & { from?: Spot }) {
+  const ring = (spot: Spot) => <rect x={spot.x - spot.w / 2} y={spot.y - spot.h / 2} width={spot.w} height={spot.h} rx="12" />;
+  if (!from) return <g className="pointer">{ring({ x, y, w, h })}</g>;
+  // An arrow from the plug to its socket, bowed so it doesn't hide the cable.
+  const away = Math.hypot(x - from.x, y - from.y) || 1;
+  const bend = Math.min(60, away * 0.25);
+  const middle = { x: (x + from.x) / 2 + ((y - from.y) / away) * bend, y: (y + from.y) / 2 - ((x - from.x) / away) * bend };
+  const angle = (Math.atan2(y - middle.y, x - middle.x) * 180) / Math.PI;
+  return (
+    <g className="pointer">
+      {ring(from)}
+      {ring({ x, y, w, h })}
+      <path d={`M${from.x} ${from.y}Q${middle.x} ${middle.y} ${x} ${y}`} className="way" />
+      <path d="M-24-11L0 0l-24 11z" className="tip" transform={`translate(${x} ${y}) rotate(${angle})`} />
+    </g>
   );
 }
 

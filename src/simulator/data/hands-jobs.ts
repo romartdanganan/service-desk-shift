@@ -14,7 +14,6 @@ export type HandsJob = {
   goal: string;
   views: { id: View; name: string }[];
   faults: Fault[];
-  hints: string[];
   tester?: boolean;
   works: (world: World) => boolean;
   notYet: string;
@@ -92,12 +91,6 @@ export const HANDS_JOBS: HandsJob[] = [
     says: "My second screen won’t come on. It worked yesterday. The cleaners were in last night, if that helps?",
     goal: "Get a picture on both screens.",
     views: [{ id: "desk", name: "Mina’s desk" }],
-    hints: [
-      "Look before you touch. Is screen 2’s power light on? ‘No signal’ and completely dark mean different things.",
-      "Screen 1 works, so its cable and its dock socket are good. That gives you good parts to test with.",
-      "Change one thing at a time. Swap the two HDMI cables. If the fault moves to screen 1, it’s in the cable.",
-      "If it doesn’t move, try screen 2’s cable in another HDMI socket on the dock. If that’s no better, only the screen is left.",
-    ],
     make: () =>
       settle({
         devices: {
@@ -145,12 +138,6 @@ export const HANDS_JOBS: HandsJob[] = [
       { id: "cupboard", name: "Network cupboard" },
     ],
     tester: true,
-    hints: [
-      "Start at the desk. Which number is on the wall socket the cable goes into? That number is also in the cupboard.",
-      "In the cupboard, find the same number on the patch panel. A lead should go from it to the switch below, and that port’s light should be green.",
-      "If a switch port stays dark, try the lead in one of the empty ports, 7 or 8.",
-      "If the cupboard looks right, suspect the cable at the desk. Unplug both ends and use the tester on it.",
-    ],
     make: () => {
       const people: Record<number, string> = { 11: "Riley", 12: "Teo", 13: "Mina", 15: "Priya", 16: "Dara" };
       const ports = [11, 12, 13, 14, 15, 16, 17, 18];
@@ -198,12 +185,6 @@ export const HANDS_JOBS: HandsJob[] = [
     says: "I press the button and it just beeps at me. Three long ones. We moved it to the new desk this morning, and it went over a bump.",
     goal: "Get it starting with all 16 GB of memory.",
     views: [{ id: "inside", name: "Inside Ivo’s computer" }],
-    hints: [
-      "On this computer, three long beeps means memory. The memory sticks are the tall green boards in the slots.",
-      "Before you touch anything inside: power lead out, then a hand on the bare metal of the case.",
-      "It was moved this morning, so check both sticks are all the way in. Then put the power back and try it.",
-      "Still beeping? Leave one stick in and start it. Then try the other one on its own, in the same slot. That tells you which is bad, or if it’s the slot.",
-    ],
     make: () =>
       settle({
         devices: {
@@ -238,12 +219,6 @@ export const HANDS_JOBS: HandsJob[] = [
     says: "Aroha starts tomorrow at nine. Here’s the desk, and here’s a box of everything that came with it. Good luck!",
     goal: "Get both screens, the keyboard, the mouse and the network working.",
     views: [{ id: "desk", name: "The new desk" }],
-    hints: [
-      "Start with power. Plug in the dock and both screens, then look at the switch on the power strip.",
-      "The laptop needs just one cable, USB-C to the dock. Everything else plugs into the dock.",
-      "Screen 1 takes HDMI and screen 2 takes DisplayPort. Look at the shape of each socket.",
-      "One cable in the box is a dud. If something stays dark and it’s plugged in right, try the other one of that kind.",
-    ],
     tester: true,
     make: () =>
       settle({
@@ -305,7 +280,7 @@ export function startJob(job: HandsJob, found: Found, random = Math.random): Wor
   const left = job.faults.filter(({ id }) => !found[job.id]?.includes(id));
   const from = left.length ? left : job.faults;
   const fault = from[Math.floor(random() * from.length)];
-  const world: World = { job: job.id, fault: fault.id, ...job.make(), earthed: false, notes: [], says: "" };
+  const world: World = { job: job.id, fault: fault.id, ...job.make(), earthed: false, seen: [], tested: [], tried: [], notes: [], says: "" };
   fault.breaks(world);
   return world;
 }

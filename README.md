@@ -29,7 +29,7 @@ The home page is a pretend work computer with ten tools:
 - **Never lost.** Each step says why it matters, "Show me how" says exactly where to go, and IT words can be tapped to see what they mean.
 - **Mistakes teach.** Skipping approval or a test is allowed, and comes up in the review at the end.
 - **The shared inbox.** Twelve emails to judge: genuine or a scam? Check who really sent it and where the link goes. The genuine ones ask for real work, such as unlocking an account or setting up a new starter.
-- **Hands on.** The jobs you can't do from a chair. Walk over to a desk, a network cupboard or an open computer, drag the cables and parts yourself, and work out which one is faulty by swapping one thing at a time. Power, picture and network really follow the cables, and the fault changes each time (14 across four places).
+- **Hands on.** The jobs you can't do from a chair. Walk over to a desk, a network cupboard or an open computer, drag the cables and parts yourself, and work out which one is faulty by swapping one thing at a time. Power, picture and network really follow the cables, and the fault changes each time (14 across four places). A guide points at the next thing to click, works it out from how things are right now, and can be turned off.
 - **Command prompt.** Ten real situations on a pretend Windows computer that reacts to whatever you type: end a program and it's gone, flush the old addresses and the next ping goes to the right place.
 - **Accounts.** Passwords to reset, people to unlock, new starters, movers and leavers, for as long as you like. Now and then someone isn't who they say.
 

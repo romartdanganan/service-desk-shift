@@ -53,6 +53,12 @@ export type World = {
   things: Record<string, Thing>;
   /** You've touched bare metal, so static from your hands can't hurt anything. */
   earthed: boolean;
+  /** What you've looked at closely, and where you've been. */
+  seen: string[];
+  /** Cables you've had on the tester. */
+  tested: string[];
+  /** Bad cables you’ve plugged in at both ends, and each way the memory has been tried with what it did. */
+  tried: string[];
   /** Things worth talking about afterwards. */
   notes: string[];
   /** What just happened. */
@@ -84,7 +90,7 @@ export function plugIn(world: World, socket: string): { thing: string; end: numb
 }
 
 /** The socket at the other end of a good cable that's pushed in at both ends. */
-function across(world: World, socket: string): string | null {
+export function across(world: World, socket: string): string | null {
   const plug = plugIn(world, socket);
   if (!plug) return null;
   const { ends, broken } = world.things[plug.thing];
@@ -92,7 +98,7 @@ function across(world: World, socket: string): string | null {
 }
 
 const deviceAt = (world: World, socket: string | null) => (socket ? world.devices[world.sockets[socket].on] : null);
-const socketsOn = (world: World, device: string, type?: Plug) =>
+export const socketsOn = (world: World, device: string, type?: Plug) =>
   Object.keys(world.sockets).filter((id) => world.sockets[id].on === device && (!type || world.sockets[id].type === type));
 
 const hasPower = (world: World, device: string) => {
@@ -101,7 +107,7 @@ const hasPower = (world: World, device: string) => {
 };
 
 /** From a port in the cupboard to the network switch. */
-const reachesSwitch = (world: World, port: string) => {
+export const reachesSwitch = (world: World, port: string) => {
   const end = across(world, port);
   return deviceAt(world, end)?.kind === "switch" && !world.sockets[end!].dead;
 };
@@ -229,6 +235,18 @@ function notSafe(world: World, thing: string): string | null {
 const othersOnline = (world: World) =>
   Object.keys(world.sockets).filter((id) => world.sockets[id].person && reachesSwitch(world, id)).map((id) => world.sockets[id].person!);
 
+/** Which stick is in which slot, such as "a@slot-1 b@slot-2". */
+export const memoryIn = (world: World) =>
+  Object.entries(world.things)
+    .filter(([, { ends }]) => ends[0].type === "memory" && ends[0].at)
+    .map(([id, { ends }]) => `${id}@${ends[0].at}`)
+    .sort()
+    .join(" ");
+
+export function see(world: World, what: string) {
+  if (!world.seen.includes(what)) world.seen.push(what);
+}
+
 /** Makes a change, then says what's different because of it. */
 function change(world: World, did: string, action: () => void) {
   const looks = () => Object.fromEntries(Object.keys(world.devices).map((id) => [id, describe(world, id)]));
@@ -236,6 +254,11 @@ function change(world: World, did: string, action: () => void) {
   const online = othersOnline(world);
   action();
   const after = looks();
+  for (const [id, { ends, broken }] of Object.entries(world.things)) {
+    if (broken && ends.length > 1 && ends.every(({ at }) => at)) world.tried.push(id);
+  }
+  const box = Object.keys(world.devices).find((id) => world.devices[id].kind === "case");
+  if (box && lookOf(world, box) !== "off") world.tried.push(`${memoryIn(world)}=${lookOf(world, box)}`);
   const cut = online.filter((person) => !othersOnline(world).includes(person));
   for (const person of cut) note(world, `You cut ${person} off for a moment. Check the number twice before you pull a cable in the cupboard.`);
   const seen = cut.length
@@ -287,6 +310,7 @@ export function pushIn(world: World, thing: string, end: number) {
   const stop = notSafe(world, thing);
   if (stop) return void (world.says = stop);
   if (!plug.half) return void (world.says = "It’s already all the way in.");
+  world.tried.push("pushed");
   change(world, "Click. It wasn’t all the way in.", () => void delete plug.half);
 }
 
@@ -331,6 +355,7 @@ export function test(world: World, thing: string): boolean | null {
     world.says = "The tester needs both ends of the cable. Unplug them first.";
     return null;
   }
+  world.tested.push(thing);
   world.says = item.broken
     ? "The tester’s lights go 1, 2, 4, 5, 6, 7, 8. Number 3 never lights. A wire inside is broken."
     : "The tester’s lights go 1 to 8 in order. This cable is good.";
